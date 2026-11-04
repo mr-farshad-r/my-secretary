@@ -1,6 +1,6 @@
 {
   "name": "my-secretary",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Self-hosted task manager with Kanban UI",
   "main": "src/main.js",
   "scripts": {

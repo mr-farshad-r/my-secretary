@@ -22,8 +22,8 @@
         <button id="noteViewBtn" class="btn btn-ghost" aria-pressed="false">Note</button>
       </div>
       <button id="categoriesBtn" class="btn btn-ghost" aria-label="Manage categories">Categories</button>
+      <button id="archiveViewBtn" class="btn btn-ghost" aria-pressed="false">Archive <span id="archiveCount" class="button-count">0</span></button>
       <button id="settingsBtn" class="btn btn-ghost" aria-label="Open settings">Settings</button>
-      <button id="viewArchiveBtn" class="btn btn-ghost">Archive <span id="archiveCount" class="button-count">0</span></button>
       <button id="addTaskBtn" class="btn btn-primary" title="New task (Cmd/Ctrl+N)">+ New Task</button>
     </div>
   </header>
@@ -68,6 +68,11 @@
       <div class="task-list" data-status="done"></div>
       <button class="add-to-column" data-status="done">+ New task</button>
     </div>
+  </main>
+
+  <main id="archive" class="archive-view hidden" aria-labelledby="archiveTitle">
+    <h2 id="archiveTitle">Archive</h2>
+    <div id="archiveList" class="archive-list"></div>
   </main>
 
   <main id="calendar" class="calendar-view hidden">
@@ -238,19 +243,6 @@
         </div>
       </form>
     </div>
-  </div>
-
-  <div id="archiveOverlay" class="modal-overlay hidden">
-    <section class="modal archive-modal" aria-labelledby="archiveTitle">
-      <div class="modal-header">
-        <div>
-          <h2 id="archiveTitle">Archive</h2>
-          <p class="modal-subtitle">Completed tasks kept out of your active board.</p>
-        </div>
-        <button id="closeArchive" class="btn-icon" aria-label="Close archive">✕</button>
-      </div>
-      <div id="archiveList" class="archive-list"></div>
-    </section>
   </div>
 
   <div id="calendarEventOverlay" class="modal-overlay hidden">

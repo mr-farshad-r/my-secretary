@@ -22,6 +22,10 @@ const responses = {
   'app:checkForUpdate': { currentVersion: '1.11.2', latestVersion: '1.11.2' },
 };
 for (const [channel, response] of Object.entries(responses)) ipcMain.handle(channel, () => response);
+ipcMain.handle('tasks:update', (_event, id, updates) => {
+  const task = tasks.find(task => task.id === id);
+  return Object.assign(task, updates);
+});
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ width: 1400, height: 900, show: true, webPreferences: { preload: path.join(__dirname, '../src/preload.js'), contextIsolation: true, backgroundThrottling: false } });
   const run = script => window.webContents.executeJavaScript(script);
@@ -37,7 +41,7 @@ app.whenReady().then(async () => {
     await window.loadFile(path.join(__dirname, '../src/renderer/index.html'));
     await pause();
     await run('applyMotionSetting(false)');
-    assert.equal(await run("document.querySelectorAll('.task-card').length"), 4);
+    assert.equal(await run("document.querySelectorAll('#board .task-card').length"), 4);
     assert.equal(await run("document.querySelector('.task-card[data-id=\"1\"] .comment-count-badge').textContent.trim()"), '2');
     assert.equal(await run("document.querySelector('.task-card[data-id=\"3\"] .comment-count-badge')"), null);
     assert.equal(await run("getComputedStyle(document.body).backgroundColor"), 'rgb(246, 245, 244)');
@@ -63,23 +67,27 @@ app.whenReady().then(async () => {
     await run("document.getElementById('closeNoteTemplates').click(); document.getElementById('boardViewBtn').click(); document.querySelector('.task-card').click()");
     await capture('task-editor');
     assert(await run("!document.getElementById('commentsSection').classList.contains('hidden')"));
-    await run("document.getElementById('closeModal').click(); document.getElementById('settingsBtn').click()");
+    await run("closeModal().then(() => document.getElementById('settingsBtn').click())");
     await capture('settings');
     await run("document.getElementById('closeSettings').click(); document.getElementById('categoriesBtn').click()");
     await capture('categories');
-    await run("document.getElementById('closeCategories').click(); document.getElementById('viewArchiveBtn').click()");
+    await run("document.getElementById('closeCategories').click(); document.getElementById('archiveViewBtn').click()");
+    await checkLayout('archive');
+    assert(await run("document.getElementById('board').classList.contains('hidden')"));
+    assert.equal(await run("document.querySelector('#archiveList .task-card-title').textContent"), tasks[4].title);
+    assert.equal(await run("document.querySelectorAll('#archiveList .task-card').length"), 1);
     await capture('archive');
-    await run("document.getElementById('closeArchive').click(); openCalendarEvent({title: 'Weekly planning', date: '2026-10-21', time: '10:30', location: 'Office', description: 'Plan the week together.'})");
+    await run("document.getElementById('calendarViewBtn').click(); openCalendarEvent({title: 'Weekly planning', date: '2026-10-21', time: '10:30', location: 'Office', description: 'Plan the week together.'})");
     await capture('event');
     await run("closeCalendarEvent()");
     window.setSize(900, 600);
     await pause();
-    for (const view of ['board', 'calendar', 'note']) {
+    for (const view of ['board', 'calendar', 'note', 'archive']) {
       await run(`document.getElementById('${view}ViewBtn').click()`);
       await checkLayout(view);
       await capture(`${view}-compact`);
     }
-    await run("document.getElementById('updateBanner').classList.remove('hidden')");
+    await run("document.getElementById('noteViewBtn').click(); document.getElementById('updateBanner').classList.remove('hidden')");
     await checkLayout('note');
     await capture('note-update');
     await run("document.getElementById('boardViewBtn').click(); tasks = []; renderBoard(); document.getElementById('updateBanner').classList.add('hidden')");
@@ -88,7 +96,7 @@ app.whenReady().then(async () => {
     await run("document.getElementById('addTaskBtn').click()");
     await pause();
     assert.equal(await run("getComputedStyle(document.getElementById('taskTitle')).outlineStyle"), 'solid');
-    await run("document.getElementById('closeModal').click(); document.getElementById('settingsBtn').click(); const theme = document.getElementById('themeMode'); theme.value = 'dark'; theme.dispatchEvent(new Event('change'))");
+    await run("closeModal().then(() => document.getElementById('settingsBtn').click()); const theme = document.getElementById('themeMode'); theme.value = 'dark'; theme.dispatchEvent(new Event('change'))");
     assert.equal(await run("getComputedStyle(document.body).backgroundColor"), 'rgb(25, 25, 25)');
     assert.equal(await run("getComputedStyle(document.documentElement).colorScheme"), 'dark');
     await run("document.getElementById('notePreview').innerHTML = renderNoteMarkdown(String.fromCharCode(96).repeat(3) + 'javascript\\nconst value = 42;\\n' + String.fromCharCode(96).repeat(3))");
@@ -96,7 +104,7 @@ app.whenReady().then(async () => {
     assert(await run("noteHtml(String.fromCharCode(96).repeat(3) + 'javascript\\nconst value = 42;\\n' + String.fromCharCode(96).repeat(3), 'ltr').includes('rgb(120, 59, 156)')"));
     await capture('settings-dark');
     await run("document.getElementById('closeSettings').click()");
-    for (const view of ['board', 'calendar', 'note']) {
+    for (const view of ['board', 'calendar', 'note', 'archive']) {
       await run(`document.getElementById('${view}ViewBtn').click()`);
       await checkLayout(view);
       await capture(`${view}-dark`);

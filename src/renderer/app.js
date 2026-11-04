@@ -171,8 +171,7 @@ function renderBoard() {
       list.appendChild(createTaskCard(task));
     });
   }
-  const archived = tasks.filter(t => t.column_status === 'archived').length;
-  document.getElementById('archiveCount').textContent = archived;
+  renderArchive();
   if (calendarMonth) renderCalendar();
 }
 
@@ -282,7 +281,7 @@ function checkEventReminders() {
 }
 
 function setView(view) {
-  for (const name of ['board', 'calendar', 'note']) {
+  for (const name of ['board', 'calendar', 'note', 'archive']) {
     document.getElementById(name).classList.toggle('hidden', view !== name);
     const button = document.getElementById(`${name}ViewBtn`);
     button.classList.toggle('active', view === name);
@@ -310,7 +309,7 @@ function closeCalendarEvent() {
 function createTaskCard(task) {
   const card = document.createElement('div');
   card.className = 'task-card';
-  card.draggable = true;
+  card.draggable = task.column_status !== 'archived';
   card.dataset.id = task.id;
 
   const dateChips = [];
@@ -468,11 +467,7 @@ function setupEventListeners() {
   document.getElementById('checkUpdatesBtn').addEventListener('click', () => checkForUpdates(true));
   document.getElementById('addTaskBtn').addEventListener('click', () => openModal());
   document.getElementById('archiveDoneBtn').addEventListener('click', archiveDoneTasks);
-  document.getElementById('viewArchiveBtn').addEventListener('click', openArchive);
-  document.getElementById('closeArchive').addEventListener('click', closeArchive);
-  document.getElementById('archiveOverlay').addEventListener('click', (e) => {
-    if (e.target.id === 'archiveOverlay') closeArchive();
-  });
+  document.getElementById('archiveViewBtn').addEventListener('click', () => setView('archive'));
   document.querySelectorAll('.add-to-column').forEach(btn => {
     btn.addEventListener('click', () => openModal(null, btn.dataset.status));
   });
@@ -1003,34 +998,37 @@ async function archiveDoneTasks() {
   renderBoard();
 }
 
-function openArchive() {
-  renderArchive();
-  document.getElementById('archiveOverlay').classList.remove('hidden');
-}
-
-function closeArchive() {
-  document.getElementById('archiveOverlay').classList.add('hidden');
-}
-
 function renderArchive() {
   const list = document.getElementById('archiveList');
   const archived = tasks.filter(t => t.column_status === 'archived');
+  document.getElementById('archiveCount').textContent = archived.length;
   if (!archived.length) {
     list.innerHTML = '<div class="empty-state"><span>✓</span><strong>Archive is empty</strong><p>Completed tasks you archive will appear here.</p></div>';
     return;
   }
   list.innerHTML = '';
   archived.forEach(task => {
-    const item = document.createElement('article');
-    item.className = 'archive-item';
-    item.innerHTML = `<div><strong>${escapeHtml(task.title)}</strong>${task.shamsi_date ? `<span>Deadline ${escapeHtml(task.shamsi_date)}</span>` : ''}</div><button class="btn btn-secondary btn-sm">Restore to Done</button>`;
-    item.querySelector('button').addEventListener('click', async () => {
+    const card = createTaskCard(task);
+    const title = card.querySelector('.task-card-title');
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = title.className;
+    open.textContent = task.title;
+    title.replaceWith(open);
+
+    const restore = document.createElement('button');
+    restore.type = 'button';
+    restore.className = 'btn btn-secondary btn-sm';
+    restore.textContent = 'Restore to Done';
+    restore.addEventListener('click', async event => {
+      event.stopPropagation();
       await window.api.tasks.update(task.id, { column_status: 'done' });
       await loadTasks();
       renderBoard();
-      renderArchive();
+      document.getElementById('archiveViewBtn').focus();
     });
-    list.appendChild(item);
+    card.appendChild(restore);
+    list.appendChild(card);
   });
 }
 
@@ -1168,7 +1166,6 @@ function handleKeyboardShortcut(event) {
   } else if (event.key === 'Escape') {
     if (!document.getElementById('modalOverlay').classList.contains('hidden')) closeModal();
     else if (!document.getElementById('calendarEventOverlay').classList.contains('hidden')) closeCalendarEvent();
-    else if (!document.getElementById('archiveOverlay').classList.contains('hidden')) closeArchive();
     else if (!document.getElementById('settingsOverlay').classList.contains('hidden')) closeSettings();
     else if (!document.getElementById('categoriesOverlay').classList.contains('hidden')) closeCategories();
   }
