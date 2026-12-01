@@ -149,7 +149,10 @@
     <div class="modal">
       <div class="modal-header">
         <h2 id="modalTitle">New Task</h2>
-        <button id="closeModal" class="btn-icon" aria-label="Close task">✕</button>
+        <div class="modal-header-actions">
+          <button type="button" id="fullscreenPreviewBtn" class="btn-icon" aria-pressed="false" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
+          <button id="closeModal" class="btn-icon" aria-label="Close task">✕</button>
+        </div>
       </div>
       <form id="taskForm">
         <input type="hidden" id="taskId">
@@ -220,11 +223,11 @@
 
         <section id="commentsSection" class="comments-section hidden">
           <div class="timeline-heading"><h3>Activity</h3><span>Latest first</span></div>
-          <div id="commentsList" class="comments-list" aria-label="Task activity"></div>
           <div class="comment-composer">
             <textarea id="commentBody" rows="3" dir="auto" placeholder="Add a comment (Markdown supported)..."></textarea>
             <div class="comment-composer-footer"><span>Markdown supported</span><button type="button" id="addCommentBtn" class="btn btn-primary">Post comment</button></div>
           </div>
+          <div id="commentsList" class="comments-list" aria-label="Task activity"></div>
         </section>
 
         <div id="timestamps" class="timestamps hidden">
@@ -330,6 +333,9 @@
   <script src="../jalaali.js"></script>
   <script src="../marked.min.js"></script>
   <script src="../highlight.min.js"></script>
+  <script src="../mermaid.min.js"></script>
+  <script src="emojis.js"></script>
+  <script src="emoji-picker.js"></script>
   <script src="app.js"></script>
   <script src="note.js"></script>
 </body>

@@ -601,6 +601,7 @@ async function openModal(task = null, presetColumn = 'todo') {
 }
 
 async function closeModal() {
+  setTaskPreviewFullscreen(false);
   try {
     await saveLiveTask();
   } catch (error) {
@@ -1083,7 +1084,10 @@ function addCustomField(key = '', val = '', saved = false) {
 
 // ─── Markdown Toolbar ───────────────────────────────
 function setupMarkdownToolbar() {
-  document.querySelectorAll('.md-toolbar button').forEach(btn => {
+  document.getElementById('fullscreenPreviewBtn').addEventListener('click', () => {
+    setTaskPreviewFullscreen(!document.querySelector('#modalOverlay .modal').classList.contains('task-fullscreen'));
+  });
+  document.querySelectorAll('.md-toolbar button[data-md]').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       const action = btn.dataset.md;
@@ -1095,6 +1099,17 @@ function setupMarkdownToolbar() {
       applyMarkdown(action, textarea);
     });
   });
+}
+
+function setTaskPreviewFullscreen(enabled) {
+  document.querySelector('#modalOverlay .modal').classList.toggle('task-fullscreen', enabled);
+  const button = document.getElementById('fullscreenPreviewBtn');
+  button.setAttribute('aria-pressed', String(enabled));
+  const label = enabled ? 'Exit fullscreen' : 'Enter fullscreen';
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  if (enabled) setPreviewMode(true);
+  button.focus();
 }
 
 function togglePreview() {
@@ -1164,6 +1179,10 @@ function handleKeyboardShortcut(event) {
     event.preventDefault();
     document.getElementById('taskForm').requestSubmit();
   } else if (event.key === 'Escape') {
+    if (document.querySelector('#modalOverlay .task-fullscreen')) {
+      setTaskPreviewFullscreen(false);
+      return;
+    }
     if (!document.getElementById('modalOverlay').classList.contains('hidden')) closeModal();
     else if (!document.getElementById('calendarEventOverlay').classList.contains('hidden')) closeCalendarEvent();
     else if (!document.getElementById('settingsOverlay').classList.contains('hidden')) closeSettings();

@@ -348,3 +348,29 @@ document.addEventListener('DOMContentLoaded', () => {
   renderFields();
   refresh();
 });
+
+// Render only fenced Mermaid blocks after the shared sanitized Markdown is mounted.
+let diagramSequence = 0;
+mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true });
+const diagramObserver = new MutationObserver(() => {
+  document.querySelectorAll('.md-preview pre > code.language-mermaid:not([data-rendering])').forEach(async code => {
+    code.dataset.rendering = 'true';
+    const source = code.textContent;
+    const pre = code.parentElement;
+    try {
+      const { svg } = await mermaid.render(`diagram-${++diagramSequence}`, source);
+      if (!pre.isConnected) return;
+      const diagram = document.createElement('div');
+      diagram.className = 'markdown-diagram';
+      diagram.innerHTML = svg;
+      pre.replaceWith(diagram);
+    } catch {
+      if (!pre.isConnected) return;
+      const error = document.createElement('p');
+      error.className = 'diagram-error';
+      error.textContent = 'Could not render Mermaid diagram. Check the syntax below.';
+      pre.before(error);
+    }
+  });
+});
+diagramObserver.observe(document.body, { childList: true, subtree: true });
