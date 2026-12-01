@@ -12,7 +12,7 @@ function releaseNotes(repository, tag, assets, notes) {
   const rows = platforms.map(([platform, label, logo, matches]) => {
     const files = assets.filter(matches);
     if (files.length !== 1) throw new Error(`Expected one download for ${platform}, found ${files.length}`);
-    const url = `https://github.com/${repository}/releases/download/${tag}/${encodeURIComponent(files[0])}`;
+    const url = `https://github.com/${repository}/releases/download/${tag}/${encodeURIComponent(files[0].replace(/ /g, '.'))}`;
     const badge = `https://img.shields.io/badge/${encodeURIComponent(label.replace(/-/g, '--'))}-5865F2?style=for-the-badge&logo=${logo}&logoColor=white`;
     return `| ${platform} | [![${label}](${badge})](${url}) |`;
   });
