@@ -14,7 +14,7 @@ permissions:
 jobs:
   macos-apple-silicon:
     name: Apple Silicon
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -36,6 +36,17 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           PYTHON: ${{ steps.python.outputs.python-path }}
           npm_config_python: ${{ steps.python.outputs.python-path }}
+      - name: Verify Apple Silicon package
+        shell: bash
+        run: |
+          app_path="release/mac-arm64/My Secretary.app"
+          lipo -verify_arch arm64 "$app_path/Contents/MacOS/My Secretary"
+          native_module=$(find "$app_path/Contents/Resources/app.asar.unpacked" -name better_sqlite3.node -print -quit)
+          test -n "$native_module"
+          lipo -verify_arch arm64 "$native_module"
+          for image in release/*-arm64.dmg; do
+            hdiutil verify "$image"
+          done
       - name: Upload Apple Silicon build
         uses: actions/upload-artifact@v4
         with:

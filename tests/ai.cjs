@@ -61,6 +61,14 @@ const { createAiService, providerUrl, secureStorageAvailable } = require('../src
     await assert.rejects(ai.setSummaryLanguage('xx'), /English or Persian/);
     const body = JSON.parse(calls.at(-1).options.body);
     assert.equal(body.model, 'chat-test');
+    for (const [answerLength, phrase] of [['short', '2–4 sentences'], ['medium', 'medium-length'], ['long', 'detailed answer']]) {
+      await ai.ask({ ...input, answerLength });
+      assert(JSON.parse(calls.at(-1).options.body).messages[0].content.includes(phrase));
+    }
+    await assert.rejects(ai.ask({ ...input, answerLength: 'invalid' }), /answer length/);
+    await ai.ask({ mode: 'summary', task: {} });
+    assert(!JSON.parse(calls.at(-1).options.body).messages[0].content.includes('medium-length'));
+
     assert(body.messages.some(message => message.content.includes('Requirements')));
     await ai.ask({ ...input, selection: { providerId: id, modelId: 'other-model' } });
     assert.equal(JSON.parse(calls.at(-1).options.body).model, 'other-model');

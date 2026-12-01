@@ -96,7 +96,7 @@ function closeTaskAi() {
 function resetTaskAi() {
   closeTaskAi();
   activeTaskAiKey = editingTaskId || `new-${crypto.randomUUID()}`;
-  if (!taskAiSessions.has(activeTaskAiKey)) taskAiSessions.set(activeTaskAiKey, { messages: [], summary: null, selection: null, draft: '' });
+  if (!taskAiSessions.has(activeTaskAiKey)) taskAiSessions.set(activeTaskAiKey, { messages: [], summary: null, selection: null, answerLength: 'medium', draft: '' });
   selectDescriptionTab(false);
   aiElement('aiSummaryContent').replaceChildren();
   aiElement('aiSummaryModel').textContent = '';
@@ -181,6 +181,13 @@ function renderTaskChat() {
     content.dir = 'auto';
     content.innerHTML = renderNoteMarkdown(message.content);
     content.querySelectorAll('p, li, blockquote, h1, h2, h3, h4, h5, h6, th, td').forEach(block => block.dir = 'auto');
+    // A Persian list can start with an English term; keep its markers and items RTL.
+    for (const list of content.querySelectorAll('ul, ol')) {
+      list.dir = /[\u0620-\u064a\u066e-\u06d3\u06fa-\u06fc]/u.test(list.textContent) ? 'rtl' : 'ltr';
+      for (const block of list.querySelectorAll('li, p')) {
+        if (block.closest('ul, ol') === list) block.dir = list.dir;
+      }
+    }
     row.append(author, content);
     if (message.role === 'assistant') {
       const copy = document.createElement('button');
@@ -199,10 +206,33 @@ function renderTaskChat() {
     }
     list.append(row);
   }
+  if (session.pending) {
+    const waiting = document.createElement('article');
+    waiting.className = 'task-chat-message assistant chat-waiting';
+    waiting.setAttribute('role', 'status');
+    const author = document.createElement('strong');
+    author.textContent = aiModelLabel(session.selection || aiSettings.defaultModel);
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-waiting-bubble';
+    const dots = document.createElement('span');
+    dots.className = 'chat-typing-dots';
+    dots.setAttribute('aria-hidden', 'true');
+    for (let index = 0; index < 3; index++) dots.append(document.createElement('span'));
+    const label = document.createElement('span');
+    label.textContent = 'Preparing your answer';
+    bubble.append(dots, label);
+    const hint = document.createElement('p');
+    hint.className = 'ai-hint';
+    hint.textContent = 'You can stop this response at any time.';
+    waiting.append(author, bubble, hint);
+    list.append(waiting);
+  }
   aiElement('taskChatInput').disabled = Boolean(session.pending);
   aiElement('sendTaskChat').disabled = Boolean(session.pending);
+  aiElement('sendTaskChat').classList.toggle('hidden', Boolean(session.pending));
   aiElement('clearTaskChat').disabled = Boolean(session.pending);
   aiElement('taskChatModel').disabled = Boolean(session.pending);
+  aiElement('taskChatLength').disabled = Boolean(session.pending);
   aiElement('stopTaskChat').classList.toggle('hidden', !session.pending);
   list.scrollTop = list.scrollHeight;
 }
@@ -211,6 +241,7 @@ async function openTaskChat() {
   const key = activeTaskAiKey;
   aiElement('taskChatSubtitle').textContent = aiElement('taskTitle').value || 'Untitled task';
   aiElement('taskChatInput').value = session.draft || '';
+  aiElement('taskChatLength').value = session.answerLength || 'medium';
   aiElement('taskChatDialog').showModal();
   renderTaskChat();
   aiStatus('taskChatStatus', 'Loading models…');
@@ -235,11 +266,11 @@ async function sendTaskChat(event) {
   session.draft = '';
   aiElement('taskChatInput').value = '';
   renderTaskChat();
-  aiStatus('taskChatStatus', 'Thinking…');
+  aiStatus('taskChatStatus', '');
   try {
     const task = await taskAiContext();
     if (session.pending?.requestId !== requestId) return;
-    const result = await window.api.ai.ask({ requestId, mode: 'chat', selection: session.selection, task, messages: [...session.messages.map(({ role, content }) => ({ role, content })), { role: 'user', content: question }] });
+    const result = await window.api.ai.ask({ requestId, mode: 'chat', selection: session.selection, answerLength: session.answerLength || 'medium', task, messages: [...session.messages.map(({ role, content }) => ({ role, content })), { role: 'user', content: question }] });
     if (session.pending?.requestId !== requestId) return;
     session.messages.push({ role: 'user', content: question }, { role: 'assistant', content: result.text, model: `${result.provider} · ${result.model}` });
     session.pending = null;
@@ -323,10 +354,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const rect = event.target.getBoundingClientRect();
     if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) event.target.close();
   });
+  aiElement('taskChatLength').addEventListener('change', () => { currentTaskAiSession().answerLength = aiElement('taskChatLength').value; });
   aiElement('taskChatModel').addEventListener('change', () => { currentTaskAiSession().selection = readModel(aiElement('taskChatModel').value); });
   aiElement('taskChatInput').addEventListener('input', () => { currentTaskAiSession().draft = aiElement('taskChatInput').value; });
   aiElement('taskChatInput').addEventListener('keydown', event => {
-    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); aiElement('taskChatForm').requestSubmit(); }
+    if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.isComposing && event.keyCode !== 229) {
+      event.preventDefault();
+      if (!currentTaskAiSession().pending) aiElement('taskChatForm').requestSubmit();
+    }
   });
   aiElement('taskChatForm').addEventListener('submit', sendTaskChat);
   aiElement('stopTaskChat').addEventListener('click', stopTaskChat);

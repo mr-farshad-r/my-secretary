@@ -275,10 +275,10 @@
   <dialog id="taskChatDialog" class="task-chat-sheet" aria-labelledby="taskChatTitle">
     <div class="chat-drag-handle" aria-hidden="true"></div>
     <header class="task-chat-header"><div><h2 id="taskChatTitle">Chat about this task</h2><p id="taskChatSubtitle" class="ai-hint"></p></div><button type="button" id="closeTaskChat" class="btn-icon" aria-label="Close task chat">✕</button></header>
-    <div class="task-chat-model"><label for="taskChatModel">Model</label><select id="taskChatModel"><option value="">Use default model</option></select><button type="button" id="clearTaskChat" class="btn btn-ghost btn-sm">New chat</button></div>
+    <div class="task-chat-model"><label for="taskChatModel">Model</label><select id="taskChatModel"><option value="">Use default model</option></select><label for="taskChatLength">Answer length</label><select id="taskChatLength"><option value="long">Long</option><option value="medium" selected>Medium</option><option value="short">Short</option></select><button type="button" id="clearTaskChat" class="btn btn-ghost btn-sm">New chat</button></div>
     <p class="ai-hint task-chat-notice">Temporary chat — messages are not saved to the database and are cleared when the app closes.</p>
     <div id="taskChatMessages" class="task-chat-messages" role="log" aria-label="Task conversation" aria-live="polite"></div>
-    <form id="taskChatForm" class="task-chat-composer"><label class="sr-only" for="taskChatInput">Ask about this task</label><textarea id="taskChatInput" dir="auto" rows="2" placeholder="Ask a question about this task…" required></textarea><div><span class="ai-hint">Uses this task’s details and activity.</span><button type="button" id="stopTaskChat" class="btn btn-ghost btn-sm hidden">Stop</button><button type="submit" id="sendTaskChat" class="btn btn-primary btn-sm">Send</button></div></form>
+    <form id="taskChatForm" class="task-chat-composer"><label class="sr-only" for="taskChatInput">Ask about this task</label><textarea id="taskChatInput" dir="auto" rows="2" placeholder="Ask about this task… Enter to send, Shift+Enter for a new line" required></textarea><div><span class="ai-hint">Enter to send · Shift+Enter for a new line</span><button type="button" id="stopTaskChat" class="btn btn-ghost btn-sm hidden">Stop</button><button type="submit" id="sendTaskChat" class="btn btn-primary btn-sm">Send</button></div></form>
     <p id="taskChatStatus" class="ai-hint" role="status"></p>
   </dialog>
 

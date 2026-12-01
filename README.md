@@ -138,7 +138,7 @@ Persian summaries display right to left; English summaries display left to right
 The **chat icon** in the task header opens a bottom sheet. Ask questions about requirements, blockers, decisions, or next steps using the task’s current details and activity as context.
 
 - Use the default model or choose a temporary model from the dropdown without changing Settings.
-- Send with the button or **Cmd/Ctrl+Enter**. **Stop** cancels an in-flight request. **New chat** clears that task’s conversation.
+- Choose **Long**, **Medium**, or **Short** answer length beside the model selector (Medium is the default). Send with **Enter**, the button, or **Cmd/Ctrl+Enter**; use **Shift+Enter** for a new line. **Stop** cancels an in-flight request. **New chat** clears that task’s conversation.
 - Chat input and responses automatically follow the language’s text direction. The summary-language setting does not affect chat.
 - **Copy response** copies an assistant answer as Markdown.
 - Conversations are isolated per task during the app session.
@@ -265,7 +265,7 @@ pdftoppm -f 1 -singlefile -scale-to 1440 -png /tmp/secretary-docs-task.pdf docs/
 
 ### Releases
 
-GitHub Actions builds macOS Apple Silicon, Windows x64, and Linux x64 packages. Before releasing, update `package.json` and `package-lock.json`, add `docs/releases/v<version>.md`, and move applicable items from `docs/releases/unreleased.md` into the version notes. Push a matching `v<version>` tag to create the public release after all platform builds pass. Release notes include download buttons linked to GitHub’s normalized uploaded asset filenames.
+GitHub Actions builds macOS Apple Silicon, Windows x64, and Linux x64 packages. The Apple Silicon package is cross-built on an Intel macOS runner, then its executable, native SQLite architecture, and DMG integrity are verified before upload. Before releasing, update `package.json` and `package-lock.json`, add `docs/releases/v<version>.md`, and move applicable items from `docs/releases/unreleased.md` into the version notes. Push a matching `v<version>` tag to create the public release after all platform builds pass. Release notes include download buttons linked to GitHub’s normalized uploaded asset filenames.
 
 ## License
 
