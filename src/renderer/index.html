@@ -150,6 +150,7 @@
       <div class="modal-header">
         <h2 id="modalTitle">New Task</h2>
         <div class="modal-header-actions">
+          <button type="button" id="taskExportButton" class="btn btn-ghost btn-sm" popovertarget="taskExportMenu" aria-expanded="false">Export ▾</button>
           <button type="button" id="fullscreenPreviewBtn" class="btn-icon" aria-pressed="false" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
           <button id="closeModal" class="btn-icon" aria-label="Close task">✕</button>
         </div>
@@ -248,6 +249,17 @@
     </div>
   </div>
 
+  <div id="taskExportMenu" class="task-export-menu" popover="auto" aria-label="Export task">
+    <div class="task-export-heading">Export task</div>
+    <label class="task-export-option"><input type="checkbox" id="exportIncludeComments"> Include comments</label>
+    <div class="task-export-formats">
+      <button type="button" data-export-format="json"><span aria-hidden="true">{ }</span> JSON</button>
+      <button type="button" data-export-format="pdf"><span aria-hidden="true">▤</span> PDF</button>
+      <button type="button" data-export-format="md"><span aria-hidden="true">M↓</span> Markdown</button>
+    </div>
+    <p id="taskExportStatus" role="status"></p>
+  </div>
+
   <div id="calendarEventOverlay" class="modal-overlay hidden">
     <section class="modal event-modal" aria-labelledby="calendarEventTitle">
       <div class="modal-header">
@@ -338,5 +350,6 @@
   <script src="emoji-picker.js"></script>
   <script src="app.js"></script>
   <script src="note.js"></script>
+  <script src="task-export.js"></script>
 </body>
 </html>

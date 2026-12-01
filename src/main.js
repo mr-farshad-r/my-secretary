@@ -2,6 +2,7 @@ const { app, BrowserWindow, dialog, ipcMain, shell, net, Notification } = requir
 const fs = require('fs/promises');
 const path = require('path');
 const db = require('./database');
+const { exportTask } = require('./task-export');
 const { parseIcs } = require('./ics-parser');
 
 let mainWindow;
@@ -82,6 +83,7 @@ app.whenReady().then(() => {
   db.initDb();
 
   // ─── IPC Handlers ────────────────────────────────
+  ipcMain.handle('tasks:export', (_event, payload) => exportTask(mainWindow, payload));
   ipcMain.handle('tasks:create', (_e, task) => db.createTask(task));
   ipcMain.handle('tasks:getAll', () => db.getAllTasks());
   ipcMain.handle('tasks:get', (_e, id) => db.getTask(id));

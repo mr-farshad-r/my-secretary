@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
     openExternal: (externalUrl) => ipcRenderer.invoke('app:openExternal', externalUrl),
   },
   tasks: {
+    export: (payload) => ipcRenderer.invoke('tasks:export', payload),
     create: (task) => ipcRenderer.invoke('tasks:create', task),
     getAll: () => ipcRenderer.invoke('tasks:getAll'),
     get: (id) => ipcRenderer.invoke('tasks:get', id),

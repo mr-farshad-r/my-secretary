@@ -875,3 +875,15 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .emoji-picker input:focus { border-color: var(--text-dim); box-shadow: none; }
 .emoji-picker input:focus-visible,
 [data-theme="dark"] .emoji-picker input:focus-visible { outline: 1px solid var(--text-dim); outline-offset: 0; }
+
+.task-export-menu { position: fixed; inset: auto; margin: 0; width: min(224px, calc(100vw - 16px)); padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,.16); }
+.task-export-heading { padding: 6px 8px; color: var(--text-dim); font-size: 12px; font-weight: 500; }
+.task-export-option { display: flex; align-items: center; gap: 8px; padding: 8px; margin: 0; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: normal; cursor: pointer; }
+.task-export-option input { accent-color: var(--text-dim); }
+.task-export-formats { border-top: 1px solid var(--border); padding-top: 4px; margin-top: 4px; }
+.task-export-formats button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: inherit; padding: 8px; text-align: start; font: inherit; font-size: 13px; border-radius: 4px; cursor: pointer; }
+.task-export-formats button span { width: 20px; color: var(--text-dim); text-align: center; }
+.task-export-formats button:hover { background: var(--surface-2); }
+.task-export-formats button:disabled { opacity: .5; cursor: wait; }
+#taskExportStatus:empty { display: none; }
+#taskExportStatus { margin: 6px 8px; color: var(--text-dim); font-size: 12px; }
