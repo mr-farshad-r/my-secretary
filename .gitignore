@@ -5,6 +5,7 @@ release/
 .DS_Store
 data/
 .idea/
+.openidea/
 
 # Local application databases and SQLite sidecar files
 *.db
