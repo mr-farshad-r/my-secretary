@@ -19,6 +19,7 @@ const responses = {
   'comments:getAll': [{ id: 'c1', kind: 'comment', body: '**Ready for review.**\n\nسلام، یادداشت جلسه', shamsi_created_at: '1405/07/20 10:30' }],
   'comments:getCounts': [{ task_id: '1', count: 2 }, { task_id: '2', count: 1 }],
   'settings:get': { openAtLogin: false },
+  'ai:getSettings': { providers: [], defaultModel: null, summaryLanguage: 'en', secureStorage: true },
   'app:checkForUpdate': { currentVersion: '1.11.2', latestVersion: '1.11.2' },
 };
 for (const [channel, response] of Object.entries(responses)) ipcMain.handle(channel, () => response);

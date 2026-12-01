@@ -1,8 +1,9 @@
-const { app, BrowserWindow, dialog, ipcMain, shell, net, Notification } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell, net, Notification, safeStorage } = require('electron');
 const fs = require('fs/promises');
 const path = require('path');
 const db = require('./database');
 const { exportTask } = require('./task-export');
+const { createAiService } = require('./ai');
 const { parseIcs } = require('./ics-parser');
 
 let mainWindow;
@@ -81,6 +82,26 @@ function createWindow() {
 
 app.whenReady().then(() => {
   db.initDb();
+  const ai = createAiService({ file: path.join(app.getPath('userData'), 'ai-settings.json'), safeStorage, fetch: (...args) => net.fetch(...args) });
+  const aiRequests = new Map();
+  ipcMain.handle('ai:getSettings', () => ai.getSettings());
+  ipcMain.handle('ai:saveProvider', (_event, input) => ai.saveProvider(input));
+  ipcMain.handle('ai:removeProvider', (_event, id) => ai.removeProvider(id));
+  ipcMain.handle('ai:discoverModels', (_event, id) => ai.discoverModels(id));
+  ipcMain.handle('ai:setSummaryLanguage', (_event, language) => ai.setSummaryLanguage(language));
+  ipcMain.handle('ai:setDefault', (_event, selection) => ai.setDefault(selection));
+  ipcMain.handle('ai:ask', async (event, input) => {
+    if (typeof input?.requestId !== 'string' || input.requestId.length > 100) throw new Error('Invalid request ID.');
+    const id = `${event.sender.id}:${input.requestId}`;
+    if (aiRequests.has(id)) throw new Error('Request is already running.');
+    const controller = new AbortController();
+    aiRequests.set(id, controller);
+    try { return await ai.ask(input, controller.signal); }
+    finally { aiRequests.delete(id); }
+  });
+  ipcMain.handle('ai:cancel', (event, requestId) => {
+    aiRequests.get(`${event.sender.id}:${requestId}`)?.abort();
+  });
 
   // ─── IPC Handlers ────────────────────────────────
   ipcMain.handle('tasks:export', (_event, payload) => exportTask(mainWindow, payload));

@@ -150,7 +150,8 @@
       <div class="modal-header">
         <h2 id="modalTitle">New Task</h2>
         <div class="modal-header-actions">
-          <button type="button" id="taskExportButton" class="btn btn-ghost btn-sm" popovertarget="taskExportMenu" aria-expanded="false">Export ▾</button>
+          <button type="button" id="taskChatButton" class="btn-icon" title="Chat about this task" aria-label="Chat about this task"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h7"/></svg></button>
+          <button type="button" id="taskExportButton" class="btn-icon" popovertarget="taskExportMenu" aria-expanded="false" aria-label="Export task" title="Export task"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg></button>
           <button type="button" id="fullscreenPreviewBtn" class="btn-icon" aria-pressed="false" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
           <button id="closeModal" class="btn-icon" aria-label="Close task">✕</button>
         </div>
@@ -203,7 +204,11 @@
         </div>
 
         <label for="taskDescription">Description (Markdown)</label>
-        <div class="md-editor-wrapper">
+        <div class="description-tabs" role="tablist" aria-label="Task description">
+          <button type="button" id="descriptionOriginalTab" role="tab" aria-selected="true" aria-controls="descriptionOriginal" tabindex="0">Original</button>
+          <button type="button" id="descriptionSummaryTab" role="tab" aria-selected="false" aria-controls="descriptionSummary" tabindex="-1">AI summarized</button>
+        </div>
+        <div id="descriptionOriginal" role="tabpanel" aria-labelledby="descriptionOriginalTab" class="md-editor-wrapper">
           <div class="md-toolbar">
             <button type="button" data-md="bold" title="Bold"><strong>B</strong></button>
             <button type="button" data-md="italic" title="Italic"><em>I</em></button>
@@ -217,6 +222,13 @@
           <textarea id="taskDescription" rows="8" placeholder="Write description in markdown..."></textarea>
           <div id="mdPreview" class="md-preview hidden"></div>
         </div>
+
+        <section id="descriptionSummary" role="tabpanel" aria-labelledby="descriptionSummaryTab" class="ai-summary hidden">
+          <div class="ai-summary-actions"><span id="aiSummaryModel"></span><button type="button" id="regenerateSummary" class="btn btn-ghost btn-sm">Regenerate</button></div>
+          <p id="aiSummaryStatus" class="ai-hint" role="status"></p>
+          <article id="aiSummaryContent" class="md-preview" aria-label="AI task summary"></article>
+          <p class="ai-hint">Temporary summary — cleared when the app closes and never saved to the database. The original description is preserved. AI can make mistakes.</p>
+        </section>
 
         <label>Custom Fields</label>
         <div id="customFieldsContainer"></div>
@@ -260,6 +272,16 @@
     <p id="taskExportStatus" role="status"></p>
   </div>
 
+  <dialog id="taskChatDialog" class="task-chat-sheet" aria-labelledby="taskChatTitle">
+    <div class="chat-drag-handle" aria-hidden="true"></div>
+    <header class="task-chat-header"><div><h2 id="taskChatTitle">Chat about this task</h2><p id="taskChatSubtitle" class="ai-hint"></p></div><button type="button" id="closeTaskChat" class="btn-icon" aria-label="Close task chat">✕</button></header>
+    <div class="task-chat-model"><label for="taskChatModel">Model</label><select id="taskChatModel"><option value="">Use default model</option></select><button type="button" id="clearTaskChat" class="btn btn-ghost btn-sm">New chat</button></div>
+    <p class="ai-hint task-chat-notice">Temporary chat — messages are not saved to the database and are cleared when the app closes.</p>
+    <div id="taskChatMessages" class="task-chat-messages" role="log" aria-label="Task conversation" aria-live="polite"></div>
+    <form id="taskChatForm" class="task-chat-composer"><label class="sr-only" for="taskChatInput">Ask about this task</label><textarea id="taskChatInput" dir="auto" rows="2" placeholder="Ask a question about this task…" required></textarea><div><span class="ai-hint">Uses this task’s details and activity.</span><button type="button" id="stopTaskChat" class="btn btn-ghost btn-sm hidden">Stop</button><button type="submit" id="sendTaskChat" class="btn btn-primary btn-sm">Send</button></div></form>
+    <p id="taskChatStatus" class="ai-hint" role="status"></p>
+  </dialog>
+
   <div id="calendarEventOverlay" class="modal-overlay hidden">
     <section class="modal event-modal" aria-labelledby="calendarEventTitle">
       <div class="modal-header">
@@ -302,6 +324,23 @@
           <input type="checkbox" id="motionEnabled" checked>
           <span><strong>Interface animations</strong><small>Use subtle motion for cards, dialogs, and state changes.</small></span>
         </label>
+        <section class="ai-settings" aria-labelledby="aiSettingsTitle">
+          <div class="ai-section-heading"><div><h3 id="aiSettingsTitle">AI connections</h3><p class="ai-hint">Connect your own API to summarize and chat about tasks.</p></div><button type="button" id="aiNewProvider" class="btn btn-ghost btn-sm">+ Add</button></div>
+          <label for="aiProvider">Connection</label>
+          <select id="aiProvider"><option value="">New connection</option></select>
+          <div class="ai-connection-fields">
+            <label for="aiProviderName">Name</label><input type="text" id="aiProviderName" placeholder="My AI provider" maxlength="100">
+            <label for="aiProviderType">API type</label><select id="aiProviderType"><option value="openai">OpenAI compatible</option><option value="anthropic">Anthropic</option></select>
+            <label for="aiBaseUrl">API base URL</label><input type="url" id="aiBaseUrl" placeholder="https://api.openai.com/v1" value="https://api.openai.com/v1">
+            <label for="aiApiKey">API key</label><input type="password" id="aiApiKey" autocomplete="off" placeholder="Enter API key">
+          </div>
+          <div class="ai-provider-actions"><button type="button" id="aiSaveProvider" class="btn btn-secondary btn-sm">Save connection</button><button type="button" id="aiFetchModels" class="btn btn-ghost btn-sm">Refresh models</button><button type="button" id="aiDeleteProvider" class="btn btn-ghost btn-sm">Remove</button></div>
+          <label for="aiDefaultModel">Default model</label><select id="aiDefaultModel"><option value="">Choose a model</option></select>
+          <label for="aiSummaryLanguage">Summary language</label><select id="aiSummaryLanguage"><option value="en">English</option><option value="fa">فارسی (Persian)</option></select>
+          <p class="ai-hint">Applies only to AI summaries. Chat follows the language of your messages.</p>
+          <p id="aiSettingsStatus" class="ai-hint" role="status"></p>
+          <p class="ai-hint">Keys are encrypted using your system keychain and excluded from backups. Task details and activity are sent to the chosen provider only when you summarize or chat. Provider usage charges may apply.</p>
+        </section>
         <div class="settings-action">
           <span><strong>Check for updates</strong><small>Check GitHub for a newer My Secretary release.</small></span>
           <button type="button" id="checkUpdatesBtn" class="btn btn-secondary">Check</button>
@@ -351,5 +390,6 @@
   <script src="app.js"></script>
   <script src="note.js"></script>
   <script src="task-export.js"></script>
+  <script src="ai.js"></script>
 </body>
 </html>

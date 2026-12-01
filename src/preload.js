@@ -6,6 +6,16 @@ contextBridge.exposeInMainWorld('api', {
     openRelease: (releaseUrl) => ipcRenderer.invoke('app:openRelease', releaseUrl),
     openExternal: (externalUrl) => ipcRenderer.invoke('app:openExternal', externalUrl),
   },
+  ai: {
+    getSettings: () => ipcRenderer.invoke('ai:getSettings'),
+    saveProvider: (input) => ipcRenderer.invoke('ai:saveProvider', input),
+    removeProvider: (id) => ipcRenderer.invoke('ai:removeProvider', id),
+    discoverModels: (id) => ipcRenderer.invoke('ai:discoverModels', id),
+    setSummaryLanguage: (language) => ipcRenderer.invoke('ai:setSummaryLanguage', language),
+    setDefault: (selection) => ipcRenderer.invoke('ai:setDefault', selection),
+    ask: (input) => ipcRenderer.invoke('ai:ask', input),
+    cancel: (requestId) => ipcRenderer.invoke('ai:cancel', requestId),
+  },
   tasks: {
     export: (payload) => ipcRenderer.invoke('tasks:export', payload),
     create: (task) => ipcRenderer.invoke('tasks:create', task),

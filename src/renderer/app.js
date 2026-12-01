@@ -540,6 +540,7 @@ async function openModal(task = null, presetColumn = 'todo') {
   editingTaskId = task ? task.id : null;
   newTaskColumn = presetColumn;
   editingBaseTask = task ? structuredClone(task) : null;
+  resetTaskAi();
   draftDirty = false;
   clearTimeout(draftTimer);
   document.getElementById('modalTitle').textContent = task ? 'Edit Task' : 'New Task';
@@ -610,6 +611,7 @@ async function closeModal() {
   }
   if (draftDirty && editingTaskId) await persistDraft(false);
   clearTimeout(draftTimer);
+  closeTaskAi();
   document.getElementById('modalOverlay').classList.add('hidden');
   editingTaskId = null;
   editingBaseTask = null;
@@ -791,6 +793,7 @@ async function openSettings() {
   status.textContent = '';
   document.getElementById('settingsOverlay').classList.remove('hidden');
   document.getElementById('icsUrl').value = localStorage.getItem(ICS_URL_KEY) || '';
+  loadAiSettings();
   try {
     const settings = await window.api.settings.get();
     document.getElementById('openAtStartup').checked = Boolean(settings.openAtLogin);
@@ -860,6 +863,7 @@ async function importAllData() {
 }
 
 function closeSettings() {
+  document.getElementById('aiApiKey').value = '';
   document.getElementById('settingsOverlay').classList.add('hidden');
 }
 
@@ -1170,7 +1174,7 @@ function escapeHtml(str) {
 }
 
 function handleKeyboardShortcut(event) {
-  if (document.getElementById('noteTemplateDialog').open) return;
+  if (document.getElementById('noteTemplateDialog').open || document.getElementById('taskChatDialog').open) return;
   const modifier = event.metaKey || event.ctrlKey;
   if (modifier && event.key.toLowerCase() === 'n') {
     event.preventDefault();
