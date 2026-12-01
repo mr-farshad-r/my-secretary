@@ -40,10 +40,10 @@ jobs:
         shell: bash
         run: |
           app_path="release/mac-arm64/My Secretary.app"
-          lipo -verify_arch arm64 "$app_path/Contents/MacOS/My Secretary"
+          lipo "$app_path/Contents/MacOS/My Secretary" -verify_arch arm64
           native_module=$(find "$app_path/Contents/Resources/app.asar.unpacked" -name better_sqlite3.node -print -quit)
           test -n "$native_module"
-          lipo -verify_arch arm64 "$native_module"
+          lipo "$native_module" -verify_arch arm64
           for image in release/*-arm64.dmg; do
             hdiutil verify "$image"
           done
