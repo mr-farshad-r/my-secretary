@@ -467,6 +467,7 @@ function setupEventListeners() {
   document.getElementById('checkUpdatesBtn').addEventListener('click', () => checkForUpdates(true));
   document.getElementById('addTaskBtn').addEventListener('click', () => openModal());
   document.getElementById('archiveDoneBtn').addEventListener('click', archiveDoneTasks);
+  document.getElementById('archiveSearch').addEventListener('input', renderArchive);
   document.getElementById('archiveViewBtn').addEventListener('click', () => setView('archive'));
   document.querySelectorAll('.add-to-column').forEach(btn => {
     btn.addEventListener('click', () => openModal(null, btn.dataset.status));
@@ -773,7 +774,7 @@ async function addComment() {
   try {
     await window.api.comments.add(editingTaskId, body);
     input.value = '';
-    await Promise.all([loadComments(editingTaskId), loadContributions(), loadCommentCounts()]);
+    await Promise.all([loadComments(editingTaskId), loadTasks()]);
     renderBoard();
   } finally {
     button.disabled = false;
@@ -784,7 +785,7 @@ async function deleteComment(commentId) {
   if (!editingTaskId || !commentId) return;
   if (!confirm('Delete this comment?')) return;
   await window.api.comments.delete(editingTaskId, commentId);
-  await Promise.all([loadComments(editingTaskId), loadContributions(), loadCommentCounts()]);
+  await Promise.all([loadComments(editingTaskId), loadTasks()]);
   renderBoard();
 }
 
@@ -967,6 +968,9 @@ async function persistDraft(showConfirmation = false) {
   if (!editingTaskId) return;
   clearTimeout(draftTimer);
   await window.api.tasks.saveDraft(editingTaskId, { description: document.getElementById('taskDescription').value });
+  const task = tasks.find(item => item.id === editingTaskId);
+  if (task) task.last_activity_at = new Date().toISOString();
+  renderArchive();
   draftDirty = false;
   document.getElementById('revertDraftBtn').classList.remove('hidden');
   setDraftStatus(showConfirmation ? 'Draft saved' : 'Draft autosaved');
@@ -1005,14 +1009,28 @@ async function archiveDoneTasks() {
 
 function renderArchive() {
   const list = document.getElementById('archiveList');
+  const query = document.getElementById('archiveSearch').value.trim().toLocaleLowerCase();
   const archived = tasks.filter(t => t.column_status === 'archived');
+  const activityTime = task => {
+    const value = task.last_activity_at || task.updated_at || task.created_at || '';
+    return Date.parse(value.includes('T') ? value : value.replace(' ', 'T') + 'Z') || 0;
+  };
+  const matches = archived.filter(task => {
+    const category = categories.find(item => item.id === task.category_id)?.name || '';
+    return [task.title, task.description, task.status, task.priority, category, task.shamsi_date, task.miladi_date, ...Object.entries(task.custom_fields || {}).flat()].join(' ').toLocaleLowerCase().includes(query);
+  }).sort((a, b) => activityTime(b) - activityTime(a));
+  document.getElementById('archiveSearchStatus').textContent = query ? `${matches.length} of ${archived.length} archived tasks` : '';
   document.getElementById('archiveCount').textContent = archived.length;
   if (!archived.length) {
     list.innerHTML = '<div class="empty-state"><span>✓</span><strong>Archive is empty</strong><p>Completed tasks you archive will appear here.</p></div>';
     return;
   }
+  if (!matches.length) {
+    list.innerHTML = '<div class="empty-state"><strong>No matching tasks</strong><p>Try another title, description, category, or custom field.</p></div>';
+    return;
+  }
   list.innerHTML = '';
-  archived.forEach(task => {
+  matches.forEach(task => {
     const card = createTaskCard(task);
     const title = card.querySelector('.task-card-title');
     const open = document.createElement('button');

@@ -45,7 +45,7 @@ Screenshots show the actual current interface with fictional tasks in an isolate
 - Add custom label/value fields. URL values can be opened or previewed from task details.
 - Other task properties save automatically when changed. Descriptions have a separate draft workflow: automatic draft saving, **Save draft**, **Revert draft**, and **Save description** to publish edits.
 - View creation/update timestamps. Add or delete comments, with Shamsi timestamps and automatic text direction. The comment composer sits above the activity list.
-- Use **Archive all** in Done to clear that column, then visit **Archive** and **Restore to Done** individual tasks.
+- Use **Archive all** in Done to clear that column, then visit **Archive** and **Restore to Done** individual tasks. Archived tasks appear newest first by archive time or later edits, comments, and description drafts. Search by title, description, category, status, priority, dates, or custom fields.
 
 ### Rich descriptions and comments
 
@@ -247,6 +247,7 @@ node_modules/.bin/electron tests/task-export.cjs
 node_modules/.bin/electron tests/note.cjs
 node_modules/.bin/electron tests/appearance.cjs
 node_modules/.bin/electron tests/timeline.cjs
+node_modules/.bin/electron tests/archive.cjs
 ```
 
 AI tests use mock providers and do not spend API credits. They cover credential encryption, persistence, model pagination, default/temporary models, summary language, response copying, RTL/LTR, cancellation, and task isolation. Live provider connectivity requires your own configuration.

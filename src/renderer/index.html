@@ -71,7 +71,8 @@
   </main>
 
   <main id="archive" class="archive-view hidden" aria-labelledby="archiveTitle">
-    <h2 id="archiveTitle">Archive</h2>
+    <div class="archive-toolbar"><div><h2 id="archiveTitle">Archive</h2><p>Most recently archived or updated first</p></div><label class="sr-only" for="archiveSearch">Search archived tasks</label><input type="search" id="archiveSearch" placeholder="Search archived tasks…" dir="auto"></div>
+    <p id="archiveSearchStatus" class="ai-hint" role="status"></p>
     <div id="archiveList" class="archive-list"></div>
   </main>
 

@@ -150,7 +150,14 @@ function getTask(id) {
 }
 
 function getAllTasks() {
-  const rows = getDb().prepare('SELECT * FROM tasks ORDER BY sort_order ASC').all();
+  const rows = getDb().prepare(`
+    SELECT tasks.*, MAX(
+      COALESCE(datetime(tasks.updated_at), datetime(tasks.created_at), ''),
+      COALESCE((SELECT MAX(datetime(created_at)) FROM task_comments WHERE task_id = tasks.id), ''),
+      COALESCE((SELECT datetime(updated_at) FROM task_drafts WHERE task_id = tasks.id), '')
+    ) AS last_activity_at
+    FROM tasks ORDER BY sort_order ASC
+  `).all();
   rows.forEach(r => r.custom_fields = JSON.parse(r.custom_fields || '{}'));
   return rows;
 }
@@ -257,6 +264,7 @@ function deleteComment(taskId, commentId) {
   const result = getDb().prepare(`
     DELETE FROM task_comments WHERE id = ? AND task_id = ? AND kind = 'comment'
   `).run(commentId, taskId);
+  if (result.changes) getDb().prepare("UPDATE tasks SET updated_at = datetime('now') WHERE id = ?").run(taskId);
   return result.changes > 0;
 }
 
