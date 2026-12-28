@@ -1,3 +1,5 @@
+const { mergeRequestRef } = require('./gitlab');
+const { issueKey } = require('./jira');
 const Database = require('better-sqlite3');
 const path = require('path');
 const { app } = require('electron');
@@ -35,6 +37,8 @@ function initDb() {
     CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
+      jira_key TEXT,
+      gitlab_mr TEXT,
       description TEXT DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pending',
       column_status TEXT NOT NULL DEFAULT 'todo',
@@ -69,9 +73,6 @@ function initDb() {
     CREATE INDEX IF NOT EXISTS task_comments_task_id
     ON task_comments(task_id, created_at DESC);
 
-    CREATE INDEX IF NOT EXISTS tasks_deadline
-    ON tasks(miladi_date, column_status);
-
     CREATE TRIGGER IF NOT EXISTS tasks_updated_at
     AFTER UPDATE ON tasks
     FOR EACH ROW
@@ -85,6 +86,9 @@ function initDb() {
     db.exec("ALTER TABLE tasks ADD COLUMN column_status TEXT NOT NULL DEFAULT 'todo'");
     db.exec("UPDATE tasks SET column_status = CASE status WHEN 'wip' THEN 'wip' WHEN 'done' THEN 'done' WHEN 'archived' THEN 'archived' ELSE 'todo' END");
   }
+  db.exec('CREATE INDEX IF NOT EXISTS tasks_deadline ON tasks(miladi_date, column_status)');
+  if (!taskColumns.includes('gitlab_mr')) db.exec('ALTER TABLE tasks ADD COLUMN gitlab_mr TEXT');
+  if (!taskColumns.includes('jira_key')) db.exec('ALTER TABLE tasks ADD COLUMN jira_key TEXT');
   if (!taskColumns.includes('priority')) {
     db.exec("ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'medium'");
   }
@@ -120,12 +124,14 @@ function createTask(task) {
   const shamsiDate = task.shamsi_date || null;
   const miladiDate = task.miladi_date || shamsiToMiladi(shamsiDate);
   const stmt = getDb().prepare(`
-    INSERT INTO tasks (id, title, description, status, column_status, priority, shamsi_date, miladi_date, deadline_time, category_id, custom_fields, sort_order)
-    VALUES (@id, @title, @description, @status, @column_status, @priority, @shamsi_date, @miladi_date, @deadline_time, @category_id, @custom_fields, @sort_order)
+    INSERT INTO tasks (id, title, jira_key, gitlab_mr, description, status, column_status, priority, shamsi_date, miladi_date, deadline_time, category_id, custom_fields, sort_order)
+    VALUES (@id, @title, @jira_key, @gitlab_mr, @description, @status, @column_status, @priority, @shamsi_date, @miladi_date, @deadline_time, @category_id, @custom_fields, @sort_order)
   `);
   stmt.run({
     id,
     title: task.title,
+    jira_key: task.jira_key ? issueKey(task.jira_key) : null,
+    gitlab_mr: task.gitlab_mr ? mergeRequestRef(task.gitlab_mr) : null,
     description: task.description || '',
     status: task.status || 'pending',
     column_status: task.column_status || 'todo',
@@ -165,6 +171,14 @@ function getAllTasks() {
 function updateTask(id, updates) {
   const fields = [];
   const values = { id };
+  if (updates.gitlab_mr !== undefined) {
+    fields.push('gitlab_mr = @gitlab_mr');
+    values.gitlab_mr = updates.gitlab_mr ? mergeRequestRef(updates.gitlab_mr) : null;
+  }
+  if (updates.jira_key !== undefined) {
+    fields.push('jira_key = @jira_key');
+    values.jira_key = updates.jira_key ? issueKey(updates.jira_key) : null;
+  }
   const allowed = ['title', 'description', 'status', 'column_status', 'priority', 'shamsi_date', 'miladi_date', 'deadline_time', 'category_id', 'custom_fields', 'sort_order'];
 
   // If shamsi_date is being updated, recompute miladi_date automatically
@@ -349,8 +363,8 @@ function importAllData(data) {
       INSERT INTO categories (id, name, created_at) VALUES (@id, @name, @created_at)
     `);
     const insertTask = database.prepare(`
-      INSERT INTO tasks (id, title, description, status, column_status, priority, shamsi_date, miladi_date, deadline_time, category_id, custom_fields, sort_order, created_at, updated_at)
-      VALUES (@id, @title, @description, @status, @column_status, @priority, @shamsi_date, @miladi_date, @deadline_time, @category_id, @custom_fields, @sort_order, @created_at, @updated_at)
+      INSERT INTO tasks (id, title, jira_key, gitlab_mr, description, status, column_status, priority, shamsi_date, miladi_date, deadline_time, category_id, custom_fields, sort_order, created_at, updated_at)
+      VALUES (@id, @title, @jira_key, @gitlab_mr, @description, @status, @column_status, @priority, @shamsi_date, @miladi_date, @deadline_time, @category_id, @custom_fields, @sort_order, @created_at, @updated_at)
     `);
     const insertComment = database.prepare(`
       INSERT INTO task_comments (id, task_id, body, shamsi_created_at, created_at, kind)
@@ -363,6 +377,8 @@ function importAllData(data) {
     data.categories.forEach(category => insertCategory.run(category));
     data.tasks.forEach(task => insertTask.run({
       ...task,
+      jira_key: task.jira_key ? issueKey(task.jira_key) : null,
+      gitlab_mr: task.gitlab_mr ? mergeRequestRef(task.gitlab_mr) : null,
       deadline_time: task.deadline_time || null,
       custom_fields: JSON.stringify(task.custom_fields || {}),
     }));

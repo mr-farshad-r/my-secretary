@@ -115,6 +115,8 @@ function selectDescriptionTab(summary) {
 async function taskAiContext() {
   const taskId = editingTaskId;
   const task = { ...editingBaseTask, ...collectFormData() };
+  delete task.jira_key;
+  delete task.gitlab_mr;
   task.category = categories.find(item => item.id === task.category_id)?.name || 'No category';
   task.activity = taskId ? await window.api.comments.getAll(taskId) : [];
   return task;

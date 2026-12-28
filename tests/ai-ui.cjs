@@ -128,7 +128,7 @@ app.whenReady().then(async () => {
       await loadAiSettings();
       aiElement('aiProvider').value = 'one'; fillAiProvider();
       document.getElementById('settingsOverlay').classList.remove('hidden');
-      document.getElementById('aiSettingsTitle').scrollIntoView({ block: 'start' });
+      selectSettings('settingsAI');
     })().catch(error => { console.error(error.stack); throw error; })`);
     await new Promise(resolve => setTimeout(resolve, 250));
     fs.writeFileSync('/tmp/secretary-ai-settings.png', (await win.webContents.capturePage()).toPNG());

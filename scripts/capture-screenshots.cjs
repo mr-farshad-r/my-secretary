@@ -33,6 +33,9 @@ app.whenReady().then(async () => {
         const miladi = [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
         return { id: 'demo-' + i, title, description: i === 0 ? description : '## Goal\n\nKeep the team aligned and make the next step clear.', status: statuses[i], column_status: cols[i], priority: i < 2 ? 'high' : i > 5 ? 'low' : 'medium', category_id: i % 2 ? 'engineering' : 'product', custom_fields: i === 0 ? { Owner: 'Sara', Sprint: 'Winter launch', Reference: 'https://example.com/help-center' } : {}, miladi_date: miladi, shamsi_date: miladiToShamsi(miladi), deadline_time: i % 2 ? '14:30' : '10:00', created_at: '2026-11-28 09:00:00', updated_at: '2026-12-01 10:15:00', sort_order: i };
       });
+      demoTasks[0].jira_key = 'HELP-42';
+      demoTasks[0].gitlab_mr = 'team/portal!128';
+      demoTasks[3].jira_key = 'HELP-57';
       window.demoTasks = demoTasks;
       const comments = [
         { id: 'c1', kind: 'comment', body: 'Search integration is ready for review. Please check the **Persian keyboard flow** before we start QA. ✅', shamsi_created_at: '1405/09/10 · 13:15', created_at: '2026-12-01 09:45:00' },
@@ -41,7 +44,7 @@ app.whenReady().then(async () => {
       ];
       let config = { secureStorage: true, providers: [{ id: 'demo-provider', name: 'Team AI', type: 'openai', baseUrl: 'https://api.openai.com/v1', hasKey: false, models: [{ id: 'demo-chat', name: 'Demo text model' }, { id: 'demo-review', name: 'Demo review model' }] }], defaultModel: { providerId: 'demo-provider', modelId: 'demo-chat' }, summaryLanguage: 'fa' };
       window.api = {
-        app: { checkForUpdate: async () => ({ currentVersion: '2.5.0', latestVersion: '2.5.0' }) },
+        app: { checkForUpdate: async () => ({ currentVersion: '2.9.0', latestVersion: '2.9.0' }) },
         tasks: { getAll: async () => demoTasks, getDraft: async () => null, update: async (id, fields) => ({ ...demoTasks.find(task=>task.id===id), ...fields }), saveDraft: async () => {} },
         categories: { getAll: async () => [{ id: 'product', name: 'Product' }, { id: 'engineering', name: 'Engineering' }] },
         comments: { getAll: async () => comments, getCounts: async () => [{task_id:'demo-0',count:3},{task_id:'demo-3',count:2},{task_id:'demo-4',count:1}] },
@@ -66,7 +69,8 @@ app.whenReady().then(async () => {
     await capture('comments-emoji', `document.getElementById('taskExportMenu').hidePopover(); document.getElementById('commentBody').scrollIntoView({block:'center'}); const picker=document.getElementById('commentBodyEmojiPicker'); const ready=new Promise(resolve=>picker.addEventListener('toggle',resolve,{once:true})); picker.showPopover(); await ready;`);
     await capture('ai-summary', `document.getElementById('commentBodyEmojiPicker').hidePopover(); await generateTaskSummary(); document.getElementById('descriptionSummary').scrollIntoView({block:'center'});`);
     await capture('task-chat', `await openTaskChat(); document.getElementById('taskChatInput').value='What should we do next before QA?'; await sendTaskChat({preventDefault(){}});`);
-    await capture('ai-settings', `document.getElementById('taskChatDialog').close(); document.getElementById('modalOverlay').classList.add('hidden'); await openSettings(); await loadAiSettings(); document.getElementById('aiProvider').value='demo-provider'; fillAiProvider(); const box=document.querySelector('#settingsOverlay .modal'); box.scrollTop+=document.querySelector('.ai-settings').getBoundingClientRect().top-box.getBoundingClientRect().top-document.querySelector('#settingsOverlay .modal-header').getBoundingClientRect().height-12;`);
+    await capture('ai-settings', `document.getElementById('taskChatDialog').close(); document.getElementById('modalOverlay').classList.add('hidden'); await openSettings(); selectSettings('settingsAI'); await loadAiSettings(); document.getElementById('aiProvider').value='demo-provider'; fillAiProvider();`);
+    await capture('backups', `selectSettings('settingsBackups');`);
     await capture('note', String.raw`closeSettings(); setView('note'); const editor=document.getElementById('noteEditor'); editor.value='# Weekly product notes\n\n## Focus this week\n\nLaunch a help center that is easy to navigate in **English and Persian**.\n\n### Team checklist\n- [x] Review the information architecture\n- [x] Confirm article ownership\n- [ ] Complete search integration\n- [ ] Run keyboard accessibility checks\n\n### Delivery overview\n\n| Area | Owner | Next step |\n| --- | --- | --- |\n| Content | Sara | Final review |\n| Search | Amir | Integration test |\n| QA | Team | Persian layouts |\n\n> Keep decisions here and actionable work on the board.\n\n### Implementation note\n\n\x60\x60\x60javascript\nconst ready = tasks.every(task => task.reviewed);\nif (ready) publishHelpCenter();\n\x60\x60\x60\n'; editor.dispatchEvent(new Event('input',{bubbles:true}));`);
     const pdfHtml = await run(`return taskExportHtml(taskExportMarkdown({...window.demoTasks[0], category:'Product'}));`);
     await fs.writeFile('/tmp/secretary-docs-task.pdf', await taskPdf(pdfHtml));

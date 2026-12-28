@@ -4,7 +4,7 @@ A local desktop workspace for tasks, notes, deadlines, and task-focused AI assis
 
 **Platforms:** macOS Apple Silicon · Windows x64 · Linux x64
 
-AI assistance is introduced in **v2.6.0**. Check the [release notes](https://github.com/mr-farshad-r/my-secretary/releases) for features available in your installed version.
+**New in [v2.9.0](docs/releases/v2.9.0.md)** — Link a [Jira issue](#jira) and a [GitLab merge request](#gitlab-merge-requests) to the same task. [Automatic backups](#automatic-update-backups) protect existing data before a changed build starts.
 
 ![Kanban board with priorities, categories, deadlines, and comment counts](docs/screenshots/board.png)
 
@@ -13,16 +13,18 @@ AI assistance is introduced in **v2.6.0**. Check the [release notes](https://git
 | Area | Features |
 | --- | --- |
 | Tasks | Drag-and-drop Kanban, independent task status, priorities, categories, custom fields, drafts, comments, activity timeline, archive and restore |
+| Jira | Formatted stories and acceptance criteria, sprint and board information, subtask assignees, time tracking and comments |
+| GitLab | Merge request status, changed file count, branches, labels, pipeline, reviewers and comments |
 | Planning | Shamsi and Gregorian dates, optional deadlines and times, monthly calendar, ICS events, contribution shading, desktop reminders |
 | Writing | Markdown previews, tables, checklists, code highlighting, Mermaid diagrams, emoji pickers, fullscreen task details |
 | Notes | A full-page Markdown notebook, split view, reusable templates, dynamic placeholders, custom fields, HTML/Markdown export, Teams copy |
-| Exports | JSON, PDF, and Markdown task exports, optional comments, styled PDFs, JSON backup and restore |
+| Exports | JSON, PDF, and Markdown task exports, optional comments, styled PDFs, JSON backup and restore, automatic update snapshots |
 | AI | Custom OpenAI-compatible and Anthropic connections, model discovery, default model, English/Persian summaries, temporary task chat |
 | Preferences | Light/dark themes, reduced motion, launch at login, calendar feed configuration, update checks |
 
 ## Screenshots
 
-Screenshots show the actual current interface with fictional tasks in an isolated profile. AI answers and provider/model names are demonstration fixtures, not live API results. No real API keys or personal tasks are shown.
+These screenshots use fictional tasks, sample Jira and GitLab responses, and simulated AI conversations in isolated profiles.
 
 | Planning | Writing |
 | --- | --- |
@@ -49,7 +51,7 @@ Screenshots show the actual current interface with fictional tasks in an isolate
 
 ### Rich descriptions and comments
 
-Use the description toolbar for headings, bold, italic, lists, links, fenced code, and preview. The icon beside Close expands the entire task modal to fill the window; toggle again or press Escape to restore it.
+Long descriptions scroll inside a 300px area in the Original tab. Fullscreen removes that limit. Use the description toolbar for headings, bold, italic, lists, links, fenced code, and preview. The icon beside Close expands the entire task modal to fill the window; toggle again or press Escape to restore it.
 
 Descriptions, comments, and notes render Markdown tables, nested lists, checklists, quotes, links, images, syntax-highlighted code, and fenced Mermaid diagrams. Parsing, highlighting, and diagram rendering are bundled for offline use. Remote images and external links still require a connection. Unknown code languages remain plain text; invalid Mermaid diagrams retain their source.
 
@@ -90,7 +92,7 @@ Open **Note** for a single full-page Markdown notebook that saves automatically 
 - **Export Markdown** and **Copy Markdown** resolve custom fields; the editor keeps the original source and placeholders. **Export HTML** creates a formatted document with the chosen direction and code colors.
 - **Copy Teams** copies formatted content, links, resolved fields, and a plain-text fallback for pasting into Microsoft Teams.
 
-Notes and templates are separate from the task database and are not included in task backups. Use the note export buttons to keep a copy of your writing.
+Automatic snapshots include the notebook and templates in Local Storage. Manual task JSON exports exclude them. Use the note export buttons for a portable copy of your writing.
 
 ## Task exports and backups
 
@@ -104,7 +106,57 @@ Click the **download icon** in the task header and choose a format. The **Includ
 
 Exports use the current task details, including unsaved edits, and open the native save dialog. Exporting does not replace the original task or publish its description draft. Temporary AI summaries and chat history are not included.
 
-**Settings → Export all data** saves a JSON backup of tasks, categories, comments, and description drafts. **Import backup** replaces those entities after confirmation. It is not a merge operation. Notes, templates, AI connections, API keys, and interface preferences are outside that backup.
+**Settings → Backups → Export** saves a JSON backup of tasks, categories, comments, and description drafts. **Import backup** replaces those entities after confirmation. It is not a merge operation. Notes, templates, AI connections, API keys, and interface preferences are outside that backup.
+
+### Automatic update backups
+
+If you are upgrading from v2.8.0 or earlier, export your tasks and notes before replacing the app. Older versions do not create an automatic snapshot when you open the release page.
+
+![Automatic update backups and manual task export and import](docs/screenshots/backups.png)
+
+**Back up and view update** saves a local snapshot before opening the release page. When a changed app version or source build starts, it takes a fresh snapshot before database migrations, including on the first protected launch with existing data. The app stops if it cannot complete the backup. Checking for available updates alone does not create copies.
+
+Open **Settings → Backups → Open folder** to find timestamped folders under the application profile’s `Backups` directory. They are kept until you remove them. Protect the folder as private data, since local preferences may contain a private calendar URL. AI, Jira and GitLab credential files are excluded.
+
+- Use **Import backup** with `tasks.json` for tasks, categories, comments and drafts. Very old databases may only have a SQLite snapshot.
+- The verified `secretary.db` includes committed writes from SQLite’s write-ahead log. For a full manual restore, quit all My Secretary instances, move the current database and its `-wal` and `-shm` files to a safe location, then copy the saved database into the profile.
+- To restore notes, templates and local preferences, quit the app and replace the profile’s `Local Storage` directory with the saved one after preserving the current directory. These files are separate from task JSON.
+
+## Jira
+
+| Connection settings | Linked task with sample Jira data |
+| --- | --- |
+| ![Jira connection settings](docs/screenshots/jira-settings.png) | ![Linked issue with parent story and comments](docs/screenshots/jira-task.png) |
+
+1. Open **Settings → Jira** and enter your HTTPS Jira site or REST v2 URL. Create a [personal access token](https://confluence.atlassian.com/enterprise/using-personal-access-tokens-1026032365.html) in your Jira profile, paste it into the password field and select **Test and save**. The app checks your identity before replacing any existing token.
+2. Expand **Jira** in a new or existing task. Paste an issue key like `PAY-123` or a `https://jira.example.com/browse/PAY-123` link and choose **Link issue**. For a new task, finish with **Create task**.
+3. Expand Jira on a linked task to load its current details. Choose **View details** for the description, creation and update times, estimates, time spent and time remaining. Select a related issue to open its details, then use **Back** to return. **Open in Jira** opens the current issue in your browser. Use **Refresh** to reload, **Load older comments** for earlier replies, or **Unlink** to remove the local association.
+
+Each task can link to one Jira issue or story. The integration uses read-only requests to the [Jira REST v2 API](https://docs.atlassian.com/software/jira/docs/api/REST/8.13.2/) on the configured site. The dialog displays Jira-formatted descriptions, story descriptions, acceptance criteria and comments. GitLab Bot mentions show labeled links and quoted merge request titles. It uses Jira’s rendered fields when available and handles common wiki markup locally otherwise. External links open in your browser. Embedded images are represented by their available text labels. Jira edits stay in Jira. The issue key appears on the board, in archive search, task exports and backups. Live details and comments stay separate from local activity and AI requests.
+
+The details dialog shows components, Function, Sprint, Active Sprint, Story Description and Acceptance-Criteria. Custom fields are matched by name on your Jira server. If Active Sprint is empty, the app uses sprints marked active by Jira. The subtasks table shows the key, summary, status and assignee. Click a row or use the keyboard to open its issue key. Parent and linked issues stay under Related work. **Unassigned** means Jira returned no owner. **Unavailable** means the owner could not be retrieved.
+
+![Jira details with sample story fields and sprint information](docs/screenshots/jira-details.png)
+
+The [Jira Software board API](https://docs.atlassian.com/jira-software/REST/9.12.0/) checks visible project boards in groups of eight. Each matching board shows the column mapped to the issue status. Use **Check more boards** when available. Limited board access does not prevent reading the issue.
+
+The site and token are encrypted together. Enter both again if you previously saved only a token. Changing sites keeps local issue keys and resolves them against the new site.
+
+**Disconnect** removes the encrypted token from this device and keeps task links. Revoke a token in Jira to invalidate it.
+
+## GitLab merge requests
+
+1. Open **Settings → GitLab** and enter your HTTPS site or API v4 URL, such as `https://gitlab.example.com/api/v4`. Enter a personal access token with [read_api access](https://docs.gitlab.com/security/tokens/access_token_scopes/) and select **Test and save**. The app verifies the account before saving the connection.
+2. Expand **GitLab** in a task. Paste the merge request URL or a reference such as `group/subgroup/project!271` and choose **Link MR**. Finish new tasks with **Create task**.
+3. Review the labels, branches, state, pipeline, author, reviewers, assignees and Markdown description. **View details** also shows comments and **Open in GitLab**. Use **Refresh** to reload or **Unlink** to remove the reference from this task.
+
+The [GitLab merge requests API](https://docs.gitlab.com/api/merge_requests/) supplies the file count. **Pending** means GitLab has not reported it yet. **1000+** is GitLab’s capped count. The app reads comments without system events and does not download file diffs.
+
+Each task can have one GitLab merge request alongside its Jira issue. Only the project path and merge request number are stored with the task, included in backups and exports, and searchable in the archive. Changing the GitLab site resolves those references on the new site. **Disconnect** deletes the local token and keeps task references. Live merge request content and the saved reference are excluded from AI requests.
+
+| Connection settings | Merge request with sample data |
+| --- | --- |
+| ![GitLab settings](docs/screenshots/gitlab-settings.png) | ![Merge request details](docs/screenshots/gitlab-details.png) |
 
 ## AI connections, summaries, and chat
 
@@ -149,7 +201,7 @@ Task details and activity are sent to the chosen provider only when you request 
 
 ## Settings and shortcuts
 
-Settings include light/dark appearance, interface animations, launch at login, an ICS feed, AI connections/defaults, update checks, and backup/import. The app checks for updates at startup and can open the release page when a newer version is available.
+Settings has seven categories. General includes the theme, animations, launch at login and update checks. The other categories are Calendar, Jira, GitLab, AI connections, Backups and Shortcuts. The app checks for updates at startup and can open the release page when a newer version is available.
 
 | Shortcut | Action |
 | --- | --- |
@@ -212,16 +264,17 @@ Task data is stored in a local SQLite database inside Electron’s application-d
 | Note, templates, note fields | Local browser storage; separate from task backups |
 | Appearance, motion, ICS URL | Local browser storage |
 | AI connection settings and default preferences | Local application-data settings file |
-| API keys | OS-encrypted values in the AI settings file; excluded from backups |
+| Jira and GitLab connections | OS-encrypted in separate local files, excluded from backups |
+| AI API keys | OS-encrypted values in the AI settings file; excluded from backups |
 | AI summaries and task chat | Memory only; cleared when the app closes |
 
-ICS feeds, remote Markdown images, external links, update checks, and explicit AI actions use the network. A task backup does not move your AI keys or notes to another device.
+Jira and GitLab requests, ICS feeds, remote Markdown images, external links, update checks, and explicit AI actions use the network. A task backup does not move your AI keys or notes to another device.
 
 Removing the app may leave its application-data directory behind. Export task backups and notes before reinstalling or moving computers.
 
 ## Development
 
-Use Node.js 20 or newer and npm.
+Use Node.js 20 and npm to match the release workflow. Before changing an existing checkout, run `npm run backup` with its dependencies installed and verify the snapshot path. This mode exits before migrations.
 
 ```bash
 npm ci
@@ -240,6 +293,9 @@ npm run dist:linux
 
 ```bash
 node tests/ai.cjs
+node tests/jira.cjs
+node tests/gitlab.cjs
+node_modules/.bin/electron tests/jira-ui.cjs
 node tests/release-notes.cjs
 node_modules/.bin/electron tests/ai-ui.cjs
 node_modules/.bin/electron tests/markdown-preview.cjs
@@ -247,15 +303,17 @@ node_modules/.bin/electron tests/task-export.cjs
 node_modules/.bin/electron tests/note.cjs
 node_modules/.bin/electron tests/appearance.cjs
 node_modules/.bin/electron tests/timeline.cjs
+node_modules/.bin/electron tests/backup.cjs
 node_modules/.bin/electron tests/archive.cjs
 ```
 
-AI tests use mock providers and do not spend API credits. They cover credential encryption, persistence, model pagination, default/temporary models, summary language, response copying, RTL/LTR, cancellation, and task isolation. Live provider connectivity requires your own configuration.
+The Jira and GitLab checks use mock APIs. The backup test uses a temporary database and verifies a restore. AI tests use mock providers and do not spend API credits. They cover credential encryption, persistence, model pagination, default/temporary models, summary language, response copying, RTL/LTR, cancellation, and task isolation. Live provider connectivity requires your own configuration.
 
 ### Refresh documentation screenshots
 
 ```bash
 node_modules/.bin/electron scripts/capture-screenshots.cjs
+node_modules/.bin/electron tests/jira-ui.cjs docs/screenshots
 ```
 
 This captures fictional demo data into `docs/screenshots` using a temporary profile; it does not read your task database or call an AI provider. It also creates `/tmp/secretary-docs-task.pdf`. Render its first page for the PDF screenshot:

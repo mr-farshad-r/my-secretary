@@ -1,7 +1,10 @@
+const { createGitlabService } = require('./gitlab');
 const { app, BrowserWindow, dialog, ipcMain, shell, net, Notification, safeStorage } = require('electron');
 const fs = require('fs/promises');
 const path = require('path');
 const db = require('./database');
+const { createBackups, taskBackup } = require('./backup');
+const { createJiraService } = require('./jira');
 const { exportTask } = require('./task-export');
 const { createAiService } = require('./ai');
 const { parseIcs } = require('./ics-parser');
@@ -80,9 +83,45 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(() => {
-  db.initDb();
+app.whenReady().then(async () => {
+  const backups = createBackups(app.getPath('userData'), app.getVersion());
+  try {
+    if (process.argv.includes('--backup-only')) {
+      const folder = await backups.snapshot('manual');
+      console.log(folder || 'No My Secretary data found.');
+      app.exit(0);
+      return;
+    }
+    await backups.initialize(db.initDb);
+  } catch (error) {
+    const message = 'Could not back up or initialize My Secretary data. Check free disk space and folder permissions, then try again.\n\n' + error.message;
+    if (process.argv.includes('--backup-only')) console.error(message);
+    else dialog.showErrorBox('My Secretary startup stopped', message);
+    app.exit(1);
+    return;
+  }
   const ai = createAiService({ file: path.join(app.getPath('userData'), 'ai-settings.json'), safeStorage, fetch: (...args) => net.fetch(...args) });
+  const jira = createJiraService({
+    file: path.join(app.getPath('userData'), 'jira-token.bin'), safeStorage,
+    fetch: (...args) => net.fetch(...args),
+  });
+  ipcMain.handle('jira:settings', () => jira.settings());
+  ipcMain.handle('jira:connect', (_event, input) => jira.connect(input));
+  ipcMain.handle('jira:disconnect', () => jira.disconnect());
+  ipcMain.handle('jira:issue', (_event, key) => jira.issue(key));
+  ipcMain.handle('jira:columns', (_event, key, offset) => jira.columns(key, offset));
+  ipcMain.handle('jira:comments', (_event, key, offset) => jira.comments(key, offset));
+
+  const gitlab = createGitlabService({
+    file: path.join(app.getPath('userData'), 'gitlab-token.bin'), safeStorage,
+    fetch: (...args) => net.fetch(...args),
+  });
+  ipcMain.handle('gitlab:settings', () => gitlab.settings());
+  ipcMain.handle('gitlab:connect', (_event, input) => gitlab.connect(input));
+  ipcMain.handle('gitlab:disconnect', () => gitlab.disconnect());
+  ipcMain.handle('gitlab:mergeRequest', (_event, input) => gitlab.mergeRequest(input));
+  ipcMain.handle('gitlab:notes', (_event, ref, page) => gitlab.notes(ref, page));
+
   const aiRequests = new Map();
   ipcMain.handle('ai:getSettings', () => ai.getSettings());
   ipcMain.handle('ai:saveProvider', (_event, input) => ai.saveProvider(input));
@@ -130,6 +169,11 @@ app.whenReady().then(() => {
     app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
     return { openAtLogin: app.getLoginItemSettings().openAtLogin };
   });
+  ipcMain.handle('settings:openBackups', async () => {
+    await fs.mkdir(backups.root, { recursive: true, mode: 0o700 });
+    const error = await shell.openPath(backups.root);
+    if (error) throw new Error(error);
+  });
   ipcMain.handle('settings:exportAll', async () => {
     const date = localIsoDate(new Date());
     const result = await dialog.showSaveDialog(mainWindow, {
@@ -139,13 +183,7 @@ app.whenReady().then(() => {
     });
     if (result.canceled || !result.filePath) return { canceled: true };
 
-    const backup = {
-      format: 'my-secretary-backup',
-      version: 1,
-      appVersion: app.getVersion(),
-      exportedAt: new Date().toISOString(),
-      data: db.exportAllData(),
-    };
+    const backup = taskBackup(db.exportAllData(), app.getVersion());
     await fs.writeFile(result.filePath, JSON.stringify(backup, null, 2), 'utf8');
     return { canceled: false, filePath: result.filePath };
   });
@@ -181,11 +219,13 @@ app.whenReady().then(() => {
     return { canceled: false, counts: db.importAllData(backup.data) };
   });
   ipcMain.handle('app:checkForUpdate', () => checkForUpdate());
-  ipcMain.handle('app:openRelease', (_e, releaseUrl) => {
+  ipcMain.handle('app:openRelease', async (event, releaseUrl) => {
     const url = new URL(releaseUrl);
     if (url.protocol !== 'https:' || url.hostname !== 'github.com' || !url.pathname.startsWith('/mr-farshad-r/my-secretary/releases')) {
       throw new Error('Invalid release URL');
     }
+    event.sender.session.flushStorageData();
+    await backups.snapshot('before-update');
     return shell.openExternal(url.toString());
   });
   ipcMain.handle('app:openExternal', (_e, externalUrl) => {

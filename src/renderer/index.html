@@ -33,7 +33,7 @@
       <strong>A new version is available</strong>
       <span id="updateMessage"></span>
     </div>
-    <button id="updateNowBtn" class="btn btn-primary">View update</button>
+    <button id="updateNowBtn" class="btn btn-primary">Back up and view update</button>
     <button id="dismissUpdateBtn" class="btn-icon" aria-label="Dismiss update">✕</button>
   </aside>
 
@@ -204,6 +204,28 @@
           </div>
         </div>
 
+        <details id="taskJira">
+          <summary>Jira <span id="jiraBadge">Link an issue or story</span></summary>
+          <div class="integration-row">
+            <input id="jiraInput" type="text" aria-label="Jira issue key or URL" placeholder="PAY-123 or Jira issue URL" autocomplete="off">
+            <button type="button" class="btn btn-secondary" id="jiraLink">Link issue</button>
+            <button type="button" class="btn btn-ghost hidden" id="jiraUnlink">Unlink</button>
+          </div>
+          <p class="ai-hint" id="jiraFeedback" role="status"></p>
+          <div id="jiraResult" class="integration-content"></div>
+        </details>
+
+        <details id="taskGitlab">
+          <summary>GitLab <span id="gitlabBadge">Link a merge request</span></summary>
+          <div class="integration-row">
+            <input id="gitlabInput" type="text" aria-label="GitLab merge request URL or reference" placeholder="Merge request URL or group/project!123" autocomplete="off">
+            <button type="button" class="btn btn-secondary" id="gitlabLink">Link MR</button>
+            <button type="button" class="btn btn-ghost hidden" id="gitlabUnlink">Unlink</button>
+          </div>
+          <p class="ai-hint" id="gitlabFeedback" role="status"></p>
+          <div id="gitlabResult" class="integration-content"></div>
+        </details>
+
         <label for="taskDescription">Description (Markdown)</label>
         <div class="description-tabs" role="tablist" aria-label="Task description">
           <button type="button" id="descriptionOriginalTab" role="tab" aria-selected="true" aria-controls="descriptionOriginal" tabindex="0">Original</button>
@@ -301,65 +323,143 @@
     </section>
   </div>
 
+  <dialog id="gitlabDialog" class="modal" aria-labelledby="gitlabDialogTitle">
+    <div class="modal-header">
+      <h2 id="gitlabDialogTitle">Merge request</h2>
+      <button id="gitlabClose" class="btn-icon" type="button" aria-label="Close merge request" autofocus>✕</button>
+    </div>
+    <div id="gitlabDetails" class="integration-content"></div>
+  </dialog>
+
+  <dialog id="jiraDialog" class="modal" aria-labelledby="jiraDialogTitle">
+    <div class="modal-header">
+      <button id="jiraBack" class="btn btn-ghost btn-sm" type="button">← Back</button>
+      <h2 id="jiraDialogTitle">Jira issue</h2>
+      <button id="jiraClose" class="btn-icon" type="button" aria-label="Close Jira details" autofocus>✕</button>
+    </div>
+    <div id="jiraDetails" class="integration-content"></div>
+  </dialog>
+
   <div id="settingsOverlay" class="modal-overlay hidden">
     <section class="modal settings-modal" aria-labelledby="settingsTitle">
       <div class="modal-header">
         <h2 id="settingsTitle">Settings</h2>
         <button id="closeSettings" class="btn-icon" aria-label="Close settings">✕</button>
       </div>
-      <div class="settings-content">
-        <div class="settings-action">
-          <span><strong>Appearance</strong><small>Choose a light or dark workspace.</small></span>
-          <select id="themeMode" aria-label="Color theme"><option value="light">Light</option><option value="dark">Dark</option></select>
-        </div>
-        <label class="checkbox-setting">
-          <input type="checkbox" id="openAtStartup">
-          <span><strong>Open at startup</strong><small>Start My Secretary when you log in to your computer.</small></span>
-        </label>
-        <div class="settings-action calendar-setting">
-          <span><strong>ICS calendar link</strong><small>Optional feed shown in Calendar and refreshed every 5 minutes.</small></span>
-          <input type="url" id="icsUrl" placeholder="https://example.com/calendar.ics">
-          <button type="button" id="saveIcsBtn" class="btn btn-secondary">Save</button>
-        </div>
-        <label class="checkbox-setting">
-          <input type="checkbox" id="motionEnabled" checked>
-          <span><strong>Interface animations</strong><small>Use subtle motion for cards, dialogs, and state changes.</small></span>
-        </label>
-        <section class="ai-settings" aria-labelledby="aiSettingsTitle">
-          <div class="ai-section-heading"><div><h3 id="aiSettingsTitle">AI connections</h3><p class="ai-hint">Connect your own API to summarize and chat about tasks.</p></div><button type="button" id="aiNewProvider" class="btn btn-ghost btn-sm">+ Add</button></div>
-          <label for="aiProvider">Connection</label>
-          <select id="aiProvider"><option value="">New connection</option></select>
-          <div class="ai-connection-fields">
-            <label for="aiProviderName">Name</label><input type="text" id="aiProviderName" placeholder="My AI provider" maxlength="100">
-            <label for="aiProviderType">API type</label><select id="aiProviderType"><option value="openai">OpenAI compatible</option><option value="anthropic">Anthropic</option></select>
-            <label for="aiBaseUrl">API base URL</label><input type="url" id="aiBaseUrl" placeholder="https://api.openai.com/v1" value="https://api.openai.com/v1">
-            <label for="aiApiKey">API key</label><input type="password" id="aiApiKey" autocomplete="off" placeholder="Enter API key">
+      <div class="settings-layout">
+        <nav class="settings-nav" aria-label="Settings categories">
+          <button type="button" aria-controls="settingsGeneral" aria-pressed="true">General</button>
+          <button type="button" aria-controls="settingsCalendar" aria-pressed="false">Calendar</button>
+          <button type="button" aria-controls="settingsJira" aria-pressed="false">Jira</button>
+          <button type="button" aria-controls="settingsGitlab" aria-pressed="false">GitLab</button>
+          <button type="button" aria-controls="settingsAI" aria-pressed="false">AI connections</button>
+          <button type="button" aria-controls="settingsBackups" aria-pressed="false">Backups</button>
+          <button type="button" aria-controls="settingsShortcuts" aria-pressed="false">Shortcuts</button>
+        </nav>
+        <div class="settings-content">
+          <div id="settingsGeneral" class="settings-panel">
+            <h3>General</h3>
+            <div class="settings-action">
+              <span><strong>Appearance</strong><small>Choose a light or dark workspace.</small></span>
+              <select id="themeMode" aria-label="Color theme"><option value="light">Light</option><option value="dark">Dark</option></select>
+            </div>
+            <label class="checkbox-setting">
+              <input type="checkbox" id="openAtStartup">
+              <span><strong>Open at startup</strong><small>Start My Secretary when you log in to your computer.</small></span>
+            </label>
+            <label class="checkbox-setting">
+              <input type="checkbox" id="motionEnabled" checked>
+              <span><strong>Interface animations</strong><small>Use subtle motion for cards, dialogs, and state changes.</small></span>
+            </label>
+            <div class="settings-action">
+              <span><strong>Check for updates</strong><small>Check GitHub for a newer My Secretary release.</small></span>
+              <button type="button" id="checkUpdatesBtn" class="btn btn-secondary">Check</button>
+            </div>
           </div>
-          <div class="ai-provider-actions"><button type="button" id="aiSaveProvider" class="btn btn-secondary btn-sm">Save connection</button><button type="button" id="aiFetchModels" class="btn btn-ghost btn-sm">Refresh models</button><button type="button" id="aiDeleteProvider" class="btn btn-ghost btn-sm">Remove</button></div>
-          <label for="aiDefaultModel">Default model</label><select id="aiDefaultModel"><option value="">Choose a model</option></select>
-          <label for="aiSummaryLanguage">Summary language</label><select id="aiSummaryLanguage"><option value="en">English</option><option value="fa">فارسی (Persian)</option></select>
-          <p class="ai-hint">Applies only to AI summaries. Chat follows the language of your messages.</p>
-          <p id="aiSettingsStatus" class="ai-hint" role="status"></p>
-          <p class="ai-hint">Keys are encrypted using your system keychain and excluded from backups. Task details and activity are sent to the chosen provider only when you summarize or chat. Provider usage charges may apply.</p>
-        </section>
-        <div class="settings-action">
-          <span><strong>Check for updates</strong><small>Check GitHub for a newer My Secretary release.</small></span>
-          <button type="button" id="checkUpdatesBtn" class="btn btn-secondary">Check</button>
-        </div>
-        <div class="settings-action">
-          <span><strong>Export all data</strong><small>Save tasks, categories, comments, and drafts as a JSON backup.</small></span>
-          <button type="button" id="exportAllBtn" class="btn btn-secondary">Export</button>
-        </div>
-        <div class="settings-action">
-          <span><strong>Import backup</strong><small>Replace current data with tasks and related entities from an exported backup.</small></span>
-          <button type="button" id="importAllBtn" class="btn btn-secondary">Import</button>
-        </div>
-        <p id="settingsStatus" class="settings-status" aria-live="polite"></p>
-        <div class="shortcut-help">
-          <strong>Keyboard shortcuts</strong>
-          <span><kbd>Cmd/Ctrl</kbd> + <kbd>N</kbd> New task</span>
-          <span><kbd>Cmd/Ctrl</kbd> + <kbd>Enter</kbd> Save task</span>
-          <span><kbd>Esc</kbd> Close dialog</span>
+          <div id="settingsCalendar" class="settings-panel hidden">
+            <h3>Calendar</h3>
+            <div class="settings-action calendar-setting">
+              <span><strong>ICS calendar link</strong><small>Optional feed shown in Calendar and refreshed every 5 minutes.</small></span>
+              <input type="url" id="icsUrl" aria-label="ICS calendar link" placeholder="https://example.com/calendar.ics">
+              <button type="button" id="saveIcsBtn" class="btn btn-secondary">Save</button>
+            </div>
+          </div>
+          <div id="settingsJira" class="settings-panel hidden">
+            <h3>Jira</h3>
+            <p class="ai-hint">Read issues, stories and comments from your Jira account.</p>
+            <form id="jiraConnection">
+              <label for="jiraApi">Jira site or REST API URL</label>
+              <input id="jiraApi" type="url" required placeholder="https://jira.example.com" autocomplete="off">
+              <label for="jiraToken">Personal access token</label>
+              <input type="password" id="jiraToken" required autocomplete="off" placeholder="Paste your Jira token">
+              <p class="ai-hint">Create a token in your Jira profile under Personal Access Tokens. Your system keychain protects it on this device.</p>
+              <div class="ai-provider-actions">
+                <button type="submit" class="btn btn-primary" id="jiraConnect">Test and save</button>
+                <button type="button" class="btn btn-ghost hidden" id="jiraDisconnect">Disconnect</button>
+              </div>
+              <p id="jiraStatus" class="ai-hint" role="status"></p>
+            </form>
+          </div>
+          <div id="settingsGitlab" class="settings-panel hidden">
+            <h3>GitLab</h3>
+            <p class="ai-hint">Link a merge request to a task to see its status, files changed and review comments.</p>
+            <form id="gitlabConnection">
+              <label for="gitlabApi">GitLab site or API URL</label>
+              <input id="gitlabApi" type="url" required placeholder="https://gitlab.example.com/api/v4" autocomplete="off">
+              <label for="gitlabToken">API key (personal access token)</label>
+              <input type="password" id="gitlabToken" required autocomplete="off" placeholder="Paste your GitLab token">
+              <p class="ai-hint">Use a personal access token with the <code>read_api</code> scope. Your system keychain protects it on this device.</p>
+              <div class="ai-provider-actions">
+                <button type="submit" class="btn btn-primary" id="gitlabConnect">Test and save</button>
+                <button type="button" class="btn btn-ghost hidden" id="gitlabDisconnect">Disconnect</button>
+              </div>
+              <p id="gitlabStatus" class="ai-hint" role="status"></p>
+            </form>
+          </div>
+          <div id="settingsAI" class="settings-panel hidden">
+            <section class="ai-settings" aria-labelledby="aiSettingsTitle">
+              <div class="ai-section-heading"><div><h3 id="aiSettingsTitle">AI connections</h3><p class="ai-hint">Connect your own API to summarize and chat about tasks.</p></div><button type="button" id="aiNewProvider" class="btn btn-ghost btn-sm">+ Add</button></div>
+              <label for="aiProvider">Connection</label>
+              <select id="aiProvider"><option value="">New connection</option></select>
+              <div class="ai-connection-fields">
+                <label for="aiProviderName">Name</label><input type="text" id="aiProviderName" placeholder="My AI provider" maxlength="100">
+                <label for="aiProviderType">API type</label><select id="aiProviderType"><option value="openai">OpenAI compatible</option><option value="anthropic">Anthropic</option></select>
+                <label for="aiBaseUrl">API base URL</label><input type="url" id="aiBaseUrl" placeholder="https://api.openai.com/v1" value="https://api.openai.com/v1">
+                <label for="aiApiKey">API key</label><input type="password" id="aiApiKey" autocomplete="off" placeholder="Enter API key">
+              </div>
+              <div class="ai-provider-actions"><button type="button" id="aiSaveProvider" class="btn btn-secondary btn-sm">Save connection</button><button type="button" id="aiFetchModels" class="btn btn-ghost btn-sm">Refresh models</button><button type="button" id="aiDeleteProvider" class="btn btn-ghost btn-sm">Remove</button></div>
+              <label for="aiDefaultModel">Default model</label><select id="aiDefaultModel"><option value="">Choose a model</option></select>
+              <label for="aiSummaryLanguage">Summary language</label><select id="aiSummaryLanguage"><option value="en">English</option><option value="fa">فارسی (Persian)</option></select>
+              <p class="ai-hint">Applies only to AI summaries. Chat follows the language of your messages.</p>
+              <p id="aiSettingsStatus" class="ai-hint" role="status"></p>
+              <p class="ai-hint">Keys are encrypted using your system keychain and excluded from backups. Task details and activity are sent to the chosen provider only when you summarize or chat. Provider usage charges may apply.</p>
+            </section>
+          </div>
+          <div id="settingsBackups" class="settings-panel hidden">
+            <h3>Backups</h3>
+            <div class="settings-action">
+              <span><strong>Automatic update backups</strong><small>Before opening an update or starting a changed build, My Secretary saves a local copy of your tasks, notes, templates and preferences.</small></span>
+              <button type="button" id="openBackupsBtn" class="btn btn-secondary">Open folder</button>
+            </div>
+            <div class="settings-action">
+              <span><strong>Export task data</strong><small>Save tasks, categories, comments, and drafts as a JSON backup.</small></span>
+              <button type="button" id="exportAllBtn" class="btn btn-secondary">Export</button>
+            </div>
+            <div class="settings-action">
+              <span><strong>Import backup</strong><small>Replace current data with tasks and related entities from an exported backup.</small></span>
+              <button type="button" id="importAllBtn" class="btn btn-secondary">Import</button>
+            </div>
+            <p class="ai-hint">Task JSON includes Jira keys and GitLab references. Notes and templates are stored separately in automatic backups. API credentials are excluded.</p>
+          </div>
+          <div id="settingsShortcuts" class="settings-panel hidden">
+            <div class="shortcut-help">
+              <strong>Keyboard shortcuts</strong>
+              <span><kbd>Cmd/Ctrl</kbd> + <kbd>N</kbd> New task</span>
+              <span><kbd>Cmd/Ctrl</kbd> + <kbd>Enter</kbd> Save task</span>
+              <span><kbd>Esc</kbd> Close dialog</span>
+            </div>
+          </div>
+          <p id="settingsStatus" class="settings-status" aria-live="polite"></p>
         </div>
       </div>
     </section>
@@ -388,6 +488,10 @@
   <script src="../mermaid.min.js"></script>
   <script src="emojis.js"></script>
   <script src="emoji-picker.js"></script>
+  <script src="jira-format.js"></script>
+  <script src="integration.js"></script>
+  <script src="jira.js"></script>
+  <script src="gitlab.js"></script>
   <script src="app.js"></script>
   <script src="note.js"></script>
   <script src="task-export.js"></script>

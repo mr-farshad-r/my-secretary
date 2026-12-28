@@ -46,7 +46,7 @@ app.whenReady().then(async () => {
     assert.equal(await run("document.querySelector('.task-card[data-id=\"1\"] .comment-count-badge').textContent.trim()"), '2');
     assert.equal(await run("document.querySelector('.task-card[data-id=\"3\"] .comment-count-badge')"), null);
     assert.equal(await run("getComputedStyle(document.body).backgroundColor"), 'rgb(246, 245, 244)');
-    assert.equal(await run("getComputedStyle(document.querySelector('.task-card')).backgroundColor"), 'rgb(255, 255, 255)');
+    assert.equal(await run("getComputedStyle(document.querySelector('.task-card:not(:hover)')).backgroundColor"), 'rgb(255, 255, 255)');
     async function checkLayout(view) {
       assert(await run(`(() => {
         const main = document.getElementById('${view}').getBoundingClientRect();
@@ -94,6 +94,7 @@ app.whenReady().then(async () => {
     await run("document.getElementById('boardViewBtn').click(); tasks = []; renderBoard(); document.getElementById('updateBanner').classList.add('hidden')");
     assert(await run("getComputedStyle(document.querySelector('.task-list'), '::before').content.includes('No tasks')"));
     await capture('empty-board');
+    window.focus();
     await run("document.getElementById('addTaskBtn').click()");
     await pause();
     assert.equal(await run("getComputedStyle(document.getElementById('taskTitle')).outlineStyle"), 'solid');
@@ -114,7 +115,7 @@ app.whenReady().then(async () => {
     await pause();
     assert.equal(await run("document.documentElement.dataset.theme"), 'dark');
     assert.equal(await run("document.getElementById('themeMode').value"), 'dark');
-    assert.equal(await run("getComputedStyle(document.querySelector('.task-card')).backgroundColor"), 'rgb(35, 35, 35)');
+    assert.equal(await run("getComputedStyle(document.querySelector('.task-card:not(:hover)')).backgroundColor"), 'rgb(35, 35, 35)');
     await run("document.getElementById('themeMode').value = 'light'; document.getElementById('themeMode').dispatchEvent(new Event('change'))");
     assert.equal(await run("getComputedStyle(document.body).backgroundColor"), 'rgb(246, 245, 244)');
     console.log('Theme switching and persistence passed.');

@@ -129,6 +129,8 @@ async function saveTask(data) {
   if (data.id) {
     return window.api.tasks.update(data.id, {
       title: data.title,
+      jira_key: data.jira_key,
+      gitlab_mr: data.gitlab_mr,
       description: data.description,
       status: data.status,
       status_detail: data.status_detail,
@@ -143,6 +145,8 @@ async function saveTask(data) {
   }
   return window.api.tasks.create({
     title: data.title,
+    jira_key: data.jira_key,
+    gitlab_mr: data.gitlab_mr,
     description: data.description,
     status: data.status || 'pending',
     status_detail: data.status_detail,
@@ -326,6 +330,8 @@ function createTaskCard(task) {
   const commentCount = commentCounts[task.id] || 0;
 
   const footerChips = [];
+  if (task.jira_key) footerChips.push(`<span class="jira-card-badge">Jira · ${escapeHtml(task.jira_key)}</span>`);
+  if (task.gitlab_mr) footerChips.push(`<span class="gitlab-card-badge">GitLab · ${escapeHtml(task.gitlab_mr.split('/').pop())}</span>`);
   if (commentCount) {
     const commentLabel = `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`;
     footerChips.push(`<span class="comment-count-badge" title="${commentLabel}" aria-label="${commentLabel}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Z"/></svg>${commentCount}</span>`);
@@ -438,6 +444,9 @@ function setupEventListeners() {
     document.getElementById('updateBanner').classList.add('hidden');
   });
   document.getElementById('settingsBtn').addEventListener('click', openSettings);
+  for (const button of document.querySelectorAll('.settings-nav button')) {
+    button.addEventListener('click', () => selectSettings(button.getAttribute('aria-controls')));
+  }
   document.getElementById('categoriesBtn').addEventListener('click', openCategories);
   document.getElementById('closeCategories').addEventListener('click', closeCategories);
   document.getElementById('categoriesOverlay').addEventListener('click', (e) => {
@@ -460,6 +469,10 @@ function setupEventListeners() {
     const theme = event.target.value;
     localStorage.setItem(THEME_SETTING_KEY, theme);
     document.documentElement.dataset.theme = theme;
+  });
+  document.getElementById('openBackupsBtn').addEventListener('click', async () => {
+    try { await window.api.settings.openBackups(); }
+    catch (error) { document.getElementById('settingsStatus').textContent = 'Could not open backups. ' + error.message; }
   });
   document.getElementById('exportAllBtn').addEventListener('click', exportAllData);
   document.getElementById('importAllBtn').addEventListener('click', importAllData);
@@ -486,7 +499,7 @@ function setupEventListeners() {
   document.getElementById('addCommentBtn').addEventListener('click', addComment);
   document.getElementById('taskDescription').addEventListener('input', scheduleDraftSave);
   document.getElementById('taskForm').addEventListener('change', event => {
-    if (!['taskDescription', 'commentBody'].includes(event.target.id)) saveLiveTask().catch(error => setDraftStatus(`Could not save: ${error.message}`));
+    if (!['taskDescription', 'commentBody', 'jiraInput', 'gitlabInput'].includes(event.target.id)) saveLiveTask().catch(error => setDraftStatus(`Could not save: ${error.message}`));
   });
   document.addEventListener('keydown', handleKeyboardShortcut);
 
@@ -512,7 +525,21 @@ async function checkForUpdates(manual = false) {
       return;
     }
     document.getElementById('updateMessage').textContent = `Version ${update.latestVersion} is ready (you have ${update.currentVersion}).`;
-    document.getElementById('updateNowBtn').onclick = () => window.api.app.openRelease(update.releaseUrl);
+    const view = document.getElementById('updateNowBtn');
+    view.onclick = async () => {
+      view.disabled = true;
+      view.textContent = 'Backing up…';
+      const message = document.getElementById('updateMessage');
+      try {
+        await window.api.app.openRelease(update.releaseUrl);
+        message.textContent = 'Backup saved. Find it in Settings → Backups.';
+      } catch (error) {
+        message.textContent = 'Update stopped. ' + error.message.replace(/^Error invoking remote method 'app:openRelease': Error: /, '');
+      } finally {
+        view.disabled = false;
+        view.textContent = 'Back up and view update';
+      }
+    };
     document.getElementById('updateBanner').classList.remove('hidden');
     if (manual) status.textContent = `Version ${update.latestVersion} is available.`;
   } catch (error) {
@@ -542,6 +569,8 @@ async function openModal(task = null, presetColumn = 'todo') {
   newTaskColumn = presetColumn;
   editingBaseTask = task ? structuredClone(task) : null;
   resetTaskAi();
+  taskJiraPanel.reset(task?.jira_key);
+  taskGitlabPanel.reset(task?.gitlab_mr);
   draftDirty = false;
   clearTimeout(draftTimer);
   document.getElementById('modalTitle').textContent = task ? 'Edit Task' : 'New Task';
@@ -613,6 +642,8 @@ async function closeModal() {
   if (draftDirty && editingTaskId) await persistDraft(false);
   clearTimeout(draftTimer);
   closeTaskAi();
+  taskJiraPanel.reset();
+  taskGitlabPanel.reset();
   document.getElementById('modalOverlay').classList.add('hidden');
   editingTaskId = null;
   editingBaseTask = null;
@@ -648,6 +679,8 @@ function collectFormData() {
   return {
     id: document.getElementById('taskId').value || null,
     title: document.getElementById('taskTitle').value.trim(),
+    jira_key: taskJiraPanel.key,
+    gitlab_mr: taskGitlabPanel.key,
     description: document.getElementById('taskDescription').value,
     shamsi_date: shamsi || null,
     miladi_date: miladi,
@@ -789,7 +822,20 @@ async function deleteComment(commentId) {
   renderBoard();
 }
 
+function selectSettings(id) {
+  for (const button of document.querySelectorAll('.settings-nav button')) {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    button.setAttribute('aria-pressed', String(panel.id === id));
+    panel.classList.toggle('hidden', panel.id !== id);
+  }
+  document.querySelector('.settings-content').scrollTop = 0;
+  document.getElementById('settingsStatus').textContent = '';
+  if (id === 'settingsJira') taskJiraPanel.settings();
+  if (id === 'settingsGitlab') taskGitlabPanel.settings();
+}
+
 async function openSettings() {
+  selectSettings('settingsGeneral');
   const status = document.getElementById('settingsStatus');
   status.textContent = '';
   document.getElementById('settingsOverlay').classList.remove('hidden');
@@ -864,6 +910,8 @@ async function importAllData() {
 }
 
 function closeSettings() {
+  document.getElementById('jiraToken').value = '';
+  document.getElementById('gitlabToken').value = '';
   document.getElementById('aiApiKey').value = '';
   document.getElementById('settingsOverlay').classList.add('hidden');
 }
@@ -1017,7 +1065,7 @@ function renderArchive() {
   };
   const matches = archived.filter(task => {
     const category = categories.find(item => item.id === task.category_id)?.name || '';
-    return [task.title, task.description, task.status, task.priority, category, task.shamsi_date, task.miladi_date, ...Object.entries(task.custom_fields || {}).flat()].join(' ').toLocaleLowerCase().includes(query);
+    return [task.title, task.jira_key, task.gitlab_mr, task.description, task.status, task.priority, category, task.shamsi_date, task.miladi_date, ...Object.entries(task.custom_fields || {}).flat()].join(' ').toLocaleLowerCase().includes(query);
   }).sort((a, b) => activityTime(b) - activityTime(a));
   document.getElementById('archiveSearchStatus').textContent = query ? `${matches.length} of ${archived.length} archived tasks` : '';
   document.getElementById('archiveCount').textContent = archived.length;
@@ -1192,7 +1240,7 @@ function escapeHtml(str) {
 }
 
 function handleKeyboardShortcut(event) {
-  if (document.getElementById('noteTemplateDialog').open || document.getElementById('taskChatDialog').open) return;
+  if (document.getElementById('gitlabDialog').open || document.getElementById('jiraDialog').open || document.getElementById('noteTemplateDialog').open || document.getElementById('taskChatDialog').open) return;
   const modifier = event.metaKey || event.ctrlKey;
   if (modifier && event.key.toLowerCase() === 'n') {
     event.preventDefault();

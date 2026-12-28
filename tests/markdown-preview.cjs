@@ -39,6 +39,22 @@ app.whenReady().then(async () => {
       preview.innerHTML = renderNoteMarkdown('\`\`\`mermaid\\ngraph TD\\nA-->B\\n\`\`\`');
       for (let i = 0; i < 100 && !preview.querySelector('svg'); i++) await new Promise(resolve => setTimeout(resolve, 50));
       assert(preview.querySelector('.markdown-diagram svg'), 'Mermaid rendered');
+
+      document.getElementById('modalOverlay').classList.remove('hidden');
+      const description = document.getElementById('taskDescription');
+      description.value = 'Short description';
+      setPreviewMode(true);
+      assert(preview.offsetHeight < 300, 'Short descriptions stay compact');
+      description.value = 'Long description\\n\\n'.repeat(60);
+      setPreviewMode(true);
+      preview.scrollTop = 100;
+      assert(preview.offsetHeight === 300 && preview.scrollTop === 100, 'Original preview scrolls within 300px');
+      setPreviewMode(false);
+      description.style.height = '500px';
+      description.scrollTop = 100;
+      assert(description.offsetHeight === 300 && description.scrollTop === 100, 'Original editor scrolls within 300px');
+      setTaskPreviewFullscreen(true);
+      assert(preview.offsetHeight > 300, 'Fullscreen preview remains unrestricted');
     })()`);
     console.log('Markdown preview checks passed');
   } catch (error) { console.error(error); process.exitCode = 1; }

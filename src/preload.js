@@ -6,6 +6,21 @@ contextBridge.exposeInMainWorld('api', {
     openRelease: (releaseUrl) => ipcRenderer.invoke('app:openRelease', releaseUrl),
     openExternal: (externalUrl) => ipcRenderer.invoke('app:openExternal', externalUrl),
   },
+  gitlab: {
+    settings: () => ipcRenderer.invoke('gitlab:settings'),
+    connect: input => ipcRenderer.invoke('gitlab:connect', input),
+    disconnect: () => ipcRenderer.invoke('gitlab:disconnect'),
+    mergeRequest: input => ipcRenderer.invoke('gitlab:mergeRequest', input),
+    notes: (ref, page) => ipcRenderer.invoke('gitlab:notes', ref, page),
+  },
+  jira: {
+    settings: () => ipcRenderer.invoke('jira:settings'),
+    connect: input => ipcRenderer.invoke('jira:connect', input),
+    disconnect: () => ipcRenderer.invoke('jira:disconnect'),
+    issue: key => ipcRenderer.invoke('jira:issue', key),
+    columns: (key, offset) => ipcRenderer.invoke('jira:columns', key, offset),
+    comments: (key, offset) => ipcRenderer.invoke('jira:comments', key, offset),
+  },
   ai: {
     getSettings: () => ipcRenderer.invoke('ai:getSettings'),
     saveProvider: (input) => ipcRenderer.invoke('ai:saveProvider', input),
@@ -43,6 +58,7 @@ contextBridge.exposeInMainWorld('api', {
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     setOpenAtLogin: (enabled) => ipcRenderer.invoke('settings:setOpenAtLogin', enabled),
+    openBackups: () => ipcRenderer.invoke('settings:openBackups'),
     exportAll: () => ipcRenderer.invoke('settings:exportAll'),
     importAll: () => ipcRenderer.invoke('settings:importAll'),
   },
