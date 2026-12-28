@@ -364,7 +364,7 @@ button.calendar-event { cursor: pointer; }
   min-width: 0;
 }
 
-.task-card-footer :is(.field-count-badge, .jira-card-badge, .gitlab-card-badge) {
+.task-card-footer :is(.field-count-badge, .jira-card-badge, .gitlab-card-badge, .figma-card-badge) {
   font-size: 10px;
   background: var(--surface-3);
   color: var(--text-dim);
@@ -974,22 +974,22 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .archive-toolbar input { width: min(100%, 340px); }
 #archiveSearchStatus:empty { display: none; }
 
-:is(#taskJira, #taskGitlab) { margin-top: 16px; border-block: 1px solid var(--border); padding: 12px 0; font-size: 13px; }
-:is(#taskJira, #taskGitlab) summary { font-weight: 600; cursor: pointer; }
-:is(#jiraBadge, #gitlabBadge) { color: var(--text-dim); font-weight: 400; margin-left: 8px; }
+:is(#taskJira, #taskGitlab, #taskFigma) { margin-top: 16px; border-block: 1px solid var(--border); padding: 12px 0; font-size: 13px; }
+:is(#taskJira, #taskGitlab, #taskFigma) summary { font-weight: 600; cursor: pointer; }
+:is(#jiraBadge, #gitlabBadge, #figmaBadge) { color: var(--text-dim); font-weight: 400; margin-left: 8px; }
 .integration-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .integration-row input { min-width: 0; }
 .integration-row button { flex-shrink: 0; }
-:is(#jiraDialog, #gitlabDialog) { margin: auto; color: var(--text); width: 760px; padding: 0; }
-:is(#jiraDialog, #gitlabDialog)::backdrop { background: rgba(25, 24, 22, .36); }
-:is(#jiraDialogTitle, #gitlabDialogTitle) { flex: 1; font-size: 16px; }
+:is(#jiraDialog, #gitlabDialog, #figmaDialog) { margin: auto; color: var(--text); width: 760px; padding: 0; }
+:is(#jiraDialog, #gitlabDialog, #figmaDialog)::backdrop { background: rgba(25, 24, 22, .36); }
+:is(#jiraDialogTitle, #gitlabDialogTitle, #figmaDialogTitle) { flex: 1; font-size: 16px; }
 #jiraBack { margin-right: 12px; }
-:is(#jiraDetails, #gitlabDetails) { padding: 8px 24px 24px; }
-:is(#jiraDetails, #gitlabDetails) > h4 { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 12px; }
-:is(#jiraDetails, #gitlabDetails) > h4:first-child { border: none; margin-top: 0; font-size: 18px; }
+:is(#jiraDetails, #gitlabDetails, #figmaDetails) { padding: 8px 24px 24px; }
+:is(#jiraDetails, #gitlabDetails, #figmaDetails) > h4 { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 12px; }
+:is(#jiraDetails, #gitlabDetails, #figmaDetails) > h4:first-child { border: none; margin-top: 0; font-size: 18px; }
 .integration-content > h4:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .integration-content > h4:first-child button:last-child { white-space: nowrap; font-size: 13px; font-weight: 500; }
-:is(#jiraResult, #gitlabResult) { max-height: 390px; overflow-y: auto; }
+:is(#jiraResult, #gitlabResult, #figmaResult) { max-height: 390px; overflow-y: auto; }
 .integration-content { font-size: 13px; user-select: text; overflow-wrap: anywhere; line-height: 1.6; }
 .integration-content > h4 { margin: 12px 0 6px; font-size: 14px; }
 .integration-content button { text-align: start; color: var(--primary); background: none; border: none; margin-right: 8px; font: inherit; cursor: pointer; }
@@ -1026,7 +1026,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .jira-status[data-category="indeterminate"] { background: var(--amber-tint); color: var(--col-wip); }
 .jira-status[data-category="done"] { background: var(--green-tint); color: var(--col-done); }
 
-#taskGitlab { margin-top: 0; border-top: 0; }
+#taskGitlab, #taskFigma { margin-top: 0; border-top: 0; }
 #gitlabBadge, #gitlabDialogTitle { overflow-wrap: anywhere; }
 .gitlab-branches, .gitlab-labels { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; font-size: 12px; }
 .gitlab-branches code { background: var(--surface-2); padding: 2px 6px; border-radius: 4px; }
@@ -1039,3 +1039,13 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .gitlab-markdown.md-preview { min-height: 0; padding: 0; background: transparent; border: 0; font-size: inherit; }
 .gitlab-markdown p { white-space: normal; }
 .gitlab-markdown :is(ul, ol) { margin: 6px 0; padding-inline-start: 24px; }
+
+.linked-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.linked-items:not(:empty) { margin-top: 12px; }
+.linked-items button { max-width: 100%; overflow-wrap: anywhere; cursor: pointer; font-size: 12px; color: var(--text-dim); padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: transparent; }
+.linked-items button:hover { background: var(--surface-2); }
+.linked-items button[aria-pressed=true] { color: var(--primary); background: var(--blue-tint); border-color: currentColor; }
+.figma-preview { display: block; max-width: 100%; margin: 12px auto; border-radius: 6px; }
+#figmaResult img { max-height: 210px; cursor: zoom-in; }
+#figmaDetails article[data-reply=true] { margin-inline-start: 24px; }
+#linkedAiNotice { margin-block: 10px; }

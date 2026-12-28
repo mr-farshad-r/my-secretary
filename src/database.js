@@ -1,3 +1,4 @@
+const { figmaRef } = require('./figma');
 const { mergeRequestRef } = require('./gitlab');
 const { issueKey } = require('./jira');
 const Database = require('better-sqlite3');
@@ -39,6 +40,7 @@ function initDb() {
       title TEXT NOT NULL,
       jira_key TEXT,
       gitlab_mr TEXT,
+      extra_links TEXT,
       description TEXT DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pending',
       column_status TEXT NOT NULL DEFAULT 'todo',
@@ -87,6 +89,7 @@ function initDb() {
     db.exec("UPDATE tasks SET column_status = CASE status WHEN 'wip' THEN 'wip' WHEN 'done' THEN 'done' WHEN 'archived' THEN 'archived' ELSE 'todo' END");
   }
   db.exec('CREATE INDEX IF NOT EXISTS tasks_deadline ON tasks(miladi_date, column_status)');
+  if (!taskColumns.includes('extra_links')) db.exec('ALTER TABLE tasks ADD COLUMN extra_links TEXT');
   if (!taskColumns.includes('gitlab_mr')) db.exec('ALTER TABLE tasks ADD COLUMN gitlab_mr TEXT');
   if (!taskColumns.includes('jira_key')) db.exec('ALTER TABLE tasks ADD COLUMN jira_key TEXT');
   if (!taskColumns.includes('priority')) {
@@ -119,18 +122,34 @@ function getDb() {
 
 // ─── CRUD ────────────────────────────────────────────
 
+// Keep the first Jira and GitLab references in their original columns for older backups.
+function serializeExtraLinks(links) {
+  const unique = (values, normalize) => [...new Set((values || []).map(value => normalize(value)))];
+  return JSON.stringify({
+    jira: unique(links?.jira, issueKey),
+    gitlab: unique(links?.gitlab, mergeRequestRef),
+    figma: unique(links?.figma, figmaRef),
+  });
+}
+
+function decodeTask(row) {
+  row.custom_fields = JSON.parse(row.custom_fields || '{}');
+  row.extra_links = JSON.parse(row.extra_links || '{"jira":[],"gitlab":[],"figma":[]}');
+}
+
 function createTask(task) {
   const id = require('crypto').randomUUID();
   const shamsiDate = task.shamsi_date || null;
   const miladiDate = task.miladi_date || shamsiToMiladi(shamsiDate);
   const stmt = getDb().prepare(`
-    INSERT INTO tasks (id, title, jira_key, gitlab_mr, description, status, column_status, priority, shamsi_date, miladi_date, deadline_time, category_id, custom_fields, sort_order)
-    VALUES (@id, @title, @jira_key, @gitlab_mr, @description, @status, @column_status, @priority, @shamsi_date, @miladi_date, @deadline_time, @category_id, @custom_fields, @sort_order)
+    INSERT INTO tasks (id, title, jira_key, gitlab_mr, extra_links, description, status, column_status, priority, shamsi_date, miladi_date, deadline_time, category_id, custom_fields, sort_order)
+    VALUES (@id, @title, @jira_key, @gitlab_mr, @extra_links, @description, @status, @column_status, @priority, @shamsi_date, @miladi_date, @deadline_time, @category_id, @custom_fields, @sort_order)
   `);
   stmt.run({
     id,
     title: task.title,
     jira_key: task.jira_key ? issueKey(task.jira_key) : null,
+    extra_links: serializeExtraLinks(task.extra_links),
     gitlab_mr: task.gitlab_mr ? mergeRequestRef(task.gitlab_mr) : null,
     description: task.description || '',
     status: task.status || 'pending',
@@ -151,7 +170,7 @@ function createTask(task) {
 
 function getTask(id) {
   const row = getDb().prepare('SELECT * FROM tasks WHERE id = ?').get(id);
-  if (row) row.custom_fields = JSON.parse(row.custom_fields || '{}');
+  if (row) decodeTask(row);
   return row;
 }
 
@@ -164,13 +183,17 @@ function getAllTasks() {
     ) AS last_activity_at
     FROM tasks ORDER BY sort_order ASC
   `).all();
-  rows.forEach(r => r.custom_fields = JSON.parse(r.custom_fields || '{}'));
+  rows.forEach(decodeTask);
   return rows;
 }
 
 function updateTask(id, updates) {
   const fields = [];
   const values = { id };
+  if (updates.extra_links !== undefined) {
+    fields.push('extra_links = @extra_links');
+    values.extra_links = serializeExtraLinks(updates.extra_links);
+  }
   if (updates.gitlab_mr !== undefined) {
     fields.push('gitlab_mr = @gitlab_mr');
     values.gitlab_mr = updates.gitlab_mr ? mergeRequestRef(updates.gitlab_mr) : null;
@@ -363,8 +386,8 @@ function importAllData(data) {
       INSERT INTO categories (id, name, created_at) VALUES (@id, @name, @created_at)
     `);
     const insertTask = database.prepare(`
-      INSERT INTO tasks (id, title, jira_key, gitlab_mr, description, status, column_status, priority, shamsi_date, miladi_date, deadline_time, category_id, custom_fields, sort_order, created_at, updated_at)
-      VALUES (@id, @title, @jira_key, @gitlab_mr, @description, @status, @column_status, @priority, @shamsi_date, @miladi_date, @deadline_time, @category_id, @custom_fields, @sort_order, @created_at, @updated_at)
+      INSERT INTO tasks (id, title, jira_key, gitlab_mr, extra_links, description, status, column_status, priority, shamsi_date, miladi_date, deadline_time, category_id, custom_fields, sort_order, created_at, updated_at)
+      VALUES (@id, @title, @jira_key, @gitlab_mr, @extra_links, @description, @status, @column_status, @priority, @shamsi_date, @miladi_date, @deadline_time, @category_id, @custom_fields, @sort_order, @created_at, @updated_at)
     `);
     const insertComment = database.prepare(`
       INSERT INTO task_comments (id, task_id, body, shamsi_created_at, created_at, kind)
@@ -378,6 +401,7 @@ function importAllData(data) {
     data.tasks.forEach(task => insertTask.run({
       ...task,
       jira_key: task.jira_key ? issueKey(task.jira_key) : null,
+      extra_links: serializeExtraLinks(task.extra_links),
       gitlab_mr: task.gitlab_mr ? mergeRequestRef(task.gitlab_mr) : null,
       deadline_time: task.deadline_time || null,
       custom_fields: JSON.stringify(task.custom_fields || {}),

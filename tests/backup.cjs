@@ -13,13 +13,15 @@ app.whenReady().then(async () => {
   const backups = createBackups(profile, '2.8.0');
   await backups.initialize(db.initDb);
   assert.equal(await backups.snapshot('manual') !== null, true);
-  const task = db.createTask({ title: 'Before upgrade', jira_key: 'PAY-7', gitlab_mr: 'team/app!23' });
+  const extra_links = { jira: ['PAY-8'], gitlab: ['team/app!24'], figma: ['https://www.figma.com/design/abc?node-id=1-2'] };
+  const task = db.createTask({ extra_links, title: 'Before upgrade', jira_key: 'PAY-7', gitlab_mr: 'team/app!23' });
   db.addComment(task.id, 'Test comment');
   db.saveDraft(task.id, { description: 'Unfinished' });
   const dir = path.join(profile, 'Local Storage', 'leveldb');
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, '000003.log'), 'notes and preferences');
   await fs.writeFile(path.join(dir, 'LOCK'), '');
+  await fs.writeFile(path.join(profile, 'figma-token.bin'), 'do not copy');
   await fs.writeFile(path.join(profile, 'jira-token.bin'), 'do not copy');
   await fs.writeFile(path.join(profile, 'gitlab-token.bin'), 'do not copy');
   await fs.writeFile(path.join(profile, 'ai-settings.json'), 'do not copy');
@@ -49,6 +51,7 @@ app.whenReady().then(async () => {
   assert.equal(json.data.tasks[0].jira_key, 'PAY-7');
   assert.equal(db.getTask(task.id).title, 'After upgrade');
   db.importAllData(json.data);
+  assert.deepEqual(db.getTask(task.id).extra_links, extra_links);
   assert.equal(db.getTask(task.id).title, 'Before upgrade');
   assert.notEqual(await next.snapshot('before-update'), await next.snapshot('before-update'));
 

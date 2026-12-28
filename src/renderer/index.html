@@ -226,6 +226,18 @@
           <div id="gitlabResult" class="integration-content"></div>
         </details>
 
+        <details id="taskFigma">
+          <summary>Figma <span id="figmaBadge">Link a file or frame</span></summary>
+          <div class="integration-row">
+            <input id="figmaInput" type="text" aria-label="Figma file or frame URL" placeholder="Paste a Figma file or frame URL" autocomplete="off">
+            <button type="button" class="btn btn-secondary" id="figmaLink">Link design</button>
+            <button type="button" class="btn btn-ghost hidden" id="figmaUnlink">Unlink</button>
+          </div>
+          <p class="ai-hint" id="figmaFeedback" role="status"></p>
+          <div id="figmaResult" class="integration-content"></div>
+        </details>
+
+        <p id="linkedAiNotice" class="ai-hint hidden">AI summaries and chat send linked details, design text and recent comments to your selected AI provider.</p>
         <label for="taskDescription">Description (Markdown)</label>
         <div class="description-tabs" role="tablist" aria-label="Task description">
           <button type="button" id="descriptionOriginalTab" role="tab" aria-selected="true" aria-controls="descriptionOriginal" tabindex="0">Original</button>
@@ -331,6 +343,14 @@
     <div id="gitlabDetails" class="integration-content"></div>
   </dialog>
 
+  <dialog id="figmaDialog" class="modal" aria-labelledby="figmaDialogTitle">
+    <div class="modal-header">
+      <h2 id="figmaDialogTitle">Figma design</h2>
+      <button id="figmaClose" class="btn-icon" type="button" aria-label="Close design" autofocus>✕</button>
+    </div>
+    <div id="figmaDetails" class="integration-content"></div>
+  </dialog>
+
   <dialog id="jiraDialog" class="modal" aria-labelledby="jiraDialogTitle">
     <div class="modal-header">
       <button id="jiraBack" class="btn btn-ghost btn-sm" type="button">← Back</button>
@@ -352,6 +372,7 @@
           <button type="button" aria-controls="settingsCalendar" aria-pressed="false">Calendar</button>
           <button type="button" aria-controls="settingsJira" aria-pressed="false">Jira</button>
           <button type="button" aria-controls="settingsGitlab" aria-pressed="false">GitLab</button>
+          <button type="button" aria-controls="settingsFigma" aria-pressed="false">Figma</button>
           <button type="button" aria-controls="settingsAI" aria-pressed="false">AI connections</button>
           <button type="button" aria-controls="settingsBackups" aria-pressed="false">Backups</button>
           <button type="button" aria-controls="settingsShortcuts" aria-pressed="false">Shortcuts</button>
@@ -416,6 +437,20 @@
               <p id="gitlabStatus" class="ai-hint" role="status"></p>
             </form>
           </div>
+          <div id="settingsFigma" class="settings-panel hidden">
+            <h3>Figma</h3>
+            <p class="ai-hint">Preview files and frames, and read discussions from Figma.</p>
+            <form id="figmaConnection">
+              <label for="figmaToken">Personal access token</label>
+              <input type="password" id="figmaToken" required autocomplete="off" placeholder="Paste your Figma token">
+              <p class="ai-hint">In Figma account settings, create a token with current_user:read and file_content:read. Add file_comments:read for discussions. Your system keychain protects the token on this device.</p>
+              <div class="integration-row">
+                <button type="submit" class="btn btn-primary" id="figmaConnect">Test and save</button>
+                <button type="button" class="btn btn-ghost hidden" id="figmaDisconnect">Disconnect</button>
+              </div>
+              <p id="figmaStatus" class="ai-hint" role="status"></p>
+            </form>
+          </div>
           <div id="settingsAI" class="settings-panel hidden">
             <section class="ai-settings" aria-labelledby="aiSettingsTitle">
               <div class="ai-section-heading"><div><h3 id="aiSettingsTitle">AI connections</h3><p class="ai-hint">Connect your own API to summarize and chat about tasks.</p></div><button type="button" id="aiNewProvider" class="btn btn-ghost btn-sm">+ Add</button></div>
@@ -432,7 +467,7 @@
               <label for="aiSummaryLanguage">Summary language</label><select id="aiSummaryLanguage"><option value="en">English</option><option value="fa">فارسی (Persian)</option></select>
               <p class="ai-hint">Applies only to AI summaries. Chat follows the language of your messages.</p>
               <p id="aiSettingsStatus" class="ai-hint" role="status"></p>
-              <p class="ai-hint">Keys are encrypted using your system keychain and excluded from backups. Task details and activity are sent to the chosen provider only when you summarize or chat. Provider usage charges may apply.</p>
+              <p class="ai-hint">Keys are encrypted using your system keychain and excluded from backups. Task details, activity, linked Jira and GitLab details, Figma text and recent comments are sent to the chosen provider only when you summarize or chat. Provider usage charges may apply.</p>
             </section>
           </div>
           <div id="settingsBackups" class="settings-panel hidden">
@@ -449,7 +484,7 @@
               <span><strong>Import backup</strong><small>Replace current data with tasks and related entities from an exported backup.</small></span>
               <button type="button" id="importAllBtn" class="btn btn-secondary">Import</button>
             </div>
-            <p class="ai-hint">Task JSON includes Jira keys and GitLab references. Notes and templates are stored separately in automatic backups. API credentials are excluded.</p>
+            <p class="ai-hint">Task JSON includes Jira, GitLab and Figma links. Notes and templates are stored separately in automatic backups. API credentials are excluded.</p>
           </div>
           <div id="settingsShortcuts" class="settings-panel hidden">
             <div class="shortcut-help">
@@ -492,6 +527,7 @@
   <script src="integration.js"></script>
   <script src="jira.js"></script>
   <script src="gitlab.js"></script>
+  <script src="figma.js"></script>
   <script src="app.js"></script>
   <script src="note.js"></script>
   <script src="task-export.js"></script>

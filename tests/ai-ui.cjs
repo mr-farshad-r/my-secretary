@@ -54,6 +54,16 @@ app.whenReady().then(async () => {
       await wait();
       await generateTaskSummary();
       assert(aiElement('aiSummaryContent').dir === 'ltr', 'English summary LTR');
+      window.api.jira = { issue: async () => { throw new Error('inaccessible'); } };
+      window.api.gitlab = { mergeRequest: async () => ({ conflicts: true }), notes: async () => ({ comments: [] }) };
+      window.api.figma = { design: async () => ({ text: ['Confirm purchase'], commentsUnavailable: true }) };
+      taskJiraPanel.reset(['PAY-1']);
+      taskGitlabPanel.reset(['team/app!7']);
+      taskFigmaPanel.reset(['https://www.figma.com/design/abc']);
+      await generateTaskSummary();
+      const sources = calls.at(-1).task.sources;
+      assert(sources.length === 3 && sources[0].unavailable && sources[2].text[0] === 'Confirm purchase', 'Partial summary context');
+      assert(['Could not check PAY-1', 'merge conflicts in team/app!7', 'Comments unavailable'].every(value => aiElement('aiSummaryStatus').textContent.includes(value)), 'Summary flags conflicts and gaps');
       await openTaskChat();
       assert(aiElement('taskChatDialog').open, 'Chat sheet opened');
       aiElement('taskChatModel').value = modelValue({ providerId: 'one', modelId: 'model-a' });
@@ -63,6 +73,11 @@ app.whenReady().then(async () => {
       aiElement('taskChatLength').dispatchEvent(new Event('change'));
       aiElement('taskChatInput').value = 'What next?';
       await sendTaskChat({ preventDefault() {} });
+      assert(JSON.stringify(calls.at(-1).task.sources) === JSON.stringify(sources), 'Chat uses the same linked evidence');
+      assert(aiElement('taskChatMessages').textContent.includes('merge conflicts in team/app!7'), 'Chat flags GitLab conflicts');
+      taskJiraPanel.reset();
+      taskGitlabPanel.reset();
+      taskFigmaPanel.reset();
       assert(calls.at(-1).answerLength === 'short', 'Answer length sent to provider');
       assert(calls.at(-1).selection.modelId === 'model-a' && config.defaultModel.modelId === 'model-b', 'Temporary override preserves default');
       assert(calls.at(-1).task.activity[0].body === 'Important context', 'Task activity included');

@@ -4,7 +4,7 @@ A local desktop workspace for tasks, notes, deadlines, and task-focused AI assis
 
 **Platforms:** macOS Apple Silicon · Windows x64 · Linux x64
 
-**New in [v2.9.0](docs/releases/v2.9.0.md)** — Link a [Jira issue](#jira) and a [GitLab merge request](#gitlab-merge-requests) to the same task. [Automatic backups](#automatic-update-backups) protect existing data before a changed build starts.
+**New in [v2.10.0](docs/releases/v2.10.0.md)** — Preview [Figma designs](#figma), link multiple Jira issues and GitLab merge requests, and compare linked requirements in AI summaries and chat.
 
 ![Kanban board with priorities, categories, deadlines, and comment counts](docs/screenshots/board.png)
 
@@ -15,6 +15,7 @@ A local desktop workspace for tasks, notes, deadlines, and task-focused AI assis
 | Tasks | Drag-and-drop Kanban, independent task status, priorities, categories, custom fields, drafts, comments, activity timeline, archive and restore |
 | Jira | Formatted stories and acceptance criteria, sprint and board information, subtask assignees, time tracking and comments |
 | GitLab | Merge request status, changed file count, branches, labels, pipeline, reviewers and comments |
+| Figma | File thumbnails, frame previews, comments and replies |
 | Planning | Shamsi and Gregorian dates, optional deadlines and times, monthly calendar, ICS events, contribution shading, desktop reminders |
 | Writing | Markdown previews, tables, checklists, code highlighting, Mermaid diagrams, emoji pickers, fullscreen task details |
 | Notes | A full-page Markdown notebook, split view, reusable templates, dynamic placeholders, custom fields, HTML/Markdown export, Teams copy |
@@ -116,11 +117,23 @@ If you are upgrading from v2.8.0 or earlier, export your tasks and notes before 
 
 **Back up and view update** saves a local snapshot before opening the release page. When a changed app version or source build starts, it takes a fresh snapshot before database migrations, including on the first protected launch with existing data. The app stops if it cannot complete the backup. Checking for available updates alone does not create copies.
 
-Open **Settings → Backups → Open folder** to find timestamped folders under the application profile’s `Backups` directory. They are kept until you remove them. Protect the folder as private data, since local preferences may contain a private calendar URL. AI, Jira and GitLab credential files are excluded.
+Open **Settings → Backups → Open folder** to find timestamped folders under the application profile’s `Backups` directory. They are kept until you remove them. Protect the folder as private data, since local preferences may contain a private calendar URL. AI, Jira, GitLab and Figma credential files are excluded.
 
 - Use **Import backup** with `tasks.json` for tasks, categories, comments and drafts. Very old databases may only have a SQLite snapshot.
 - The verified `secretary.db` includes committed writes from SQLite’s write-ahead log. For a full manual restore, quit all My Secretary instances, move the current database and its `-wal` and `-shm` files to a safe location, then copy the saved database into the profile.
 - To restore notes, templates and local preferences, quit the app and replace the profile’s `Local Storage` directory with the saved one after preserving the current directory. These files are separate from task JSON.
+
+## Linked work
+
+A task can have several Jira issues, GitLab merge requests and Figma designs. Choose **+ Add** in any section to link another item. Select a link to switch previews. **Unlink** removes just the selected reference. The board shows counts, and archive search, exports and backups include all references. Existing single links remain attached.
+
+## Figma
+
+1. Open **Settings → Figma**. Use a Figma personal access token with [current_user:read](https://developers.figma.com/docs/rest-api/users-endpoints/) to verify your account and [file_content:read](https://developers.figma.com/docs/rest-api/file-endpoints/) to read designs. Add [file_comments:read](https://developers.figma.com/docs/rest-api/comments-endpoints/) to read discussions. Choose **Test and save**.
+2. In a task, expand **Figma**, paste a file or frame URL and choose **Link design**. For a new task, finish with **Create task**.
+3. Choose **View details** for a larger preview and discussion. File links show a file thumbnail and file-wide comments. Frame links show a rendered image and threads pinned to that node or its children. If comments are unavailable, you can still preview the design. **Refresh** requests current data.
+
+**Disconnect** removes the encrypted token and preserves task links. Only the normalized design URL is stored with the task.
 
 ## Jira
 
@@ -132,7 +145,7 @@ Open **Settings → Backups → Open folder** to find timestamped folders under 
 2. Expand **Jira** in a new or existing task. Paste an issue key like `PAY-123` or a `https://jira.example.com/browse/PAY-123` link and choose **Link issue**. For a new task, finish with **Create task**.
 3. Expand Jira on a linked task to load its current details. Choose **View details** for the description, creation and update times, estimates, time spent and time remaining. Select a related issue to open its details, then use **Back** to return. **Open in Jira** opens the current issue in your browser. Use **Refresh** to reload, **Load older comments** for earlier replies, or **Unlink** to remove the local association.
 
-Each task can link to one Jira issue or story. The integration uses read-only requests to the [Jira REST v2 API](https://docs.atlassian.com/software/jira/docs/api/REST/8.13.2/) on the configured site. The dialog displays Jira-formatted descriptions, story descriptions, acceptance criteria and comments. GitLab Bot mentions show labeled links and quoted merge request titles. It uses Jira’s rendered fields when available and handles common wiki markup locally otherwise. External links open in your browser. Embedded images are represented by their available text labels. Jira edits stay in Jira. The issue key appears on the board, in archive search, task exports and backups. Live details and comments stay separate from local activity and AI requests.
+The integration uses read-only requests to the [Jira REST v2 API](https://docs.atlassian.com/software/jira/docs/api/REST/8.13.2/) on the configured site. The dialog displays Jira-formatted descriptions, story descriptions, acceptance criteria and comments. GitLab Bot mentions show labeled links and quoted merge request titles. It uses Jira’s rendered fields when available and handles common wiki markup locally otherwise. External links open in your browser. Embedded images are represented by their available text labels. Jira edits stay in Jira. The issue key appears on the board, in archive search, task exports and backups. Live details and comments stay separate from local activity.
 
 The details dialog shows components, Function, Sprint, Active Sprint, Story Description and Acceptance-Criteria. Custom fields are matched by name on your Jira server. If Active Sprint is empty, the app uses sprints marked active by Jira. The subtasks table shows the key, summary, status and assignee. Click a row or use the keyboard to open its issue key. Parent and linked issues stay under Related work. **Unassigned** means Jira returned no owner. **Unavailable** means the owner could not be retrieved.
 
@@ -152,7 +165,7 @@ The site and token are encrypted together. Enter both again if you previously sa
 
 The [GitLab merge requests API](https://docs.gitlab.com/api/merge_requests/) supplies the file count. **Pending** means GitLab has not reported it yet. **1000+** is GitLab’s capped count. The app reads comments without system events and does not download file diffs.
 
-Each task can have one GitLab merge request alongside its Jira issue. Only the project path and merge request number are stored with the task, included in backups and exports, and searchable in the archive. Changing the GitLab site resolves those references on the new site. **Disconnect** deletes the local token and keeps task references. Live merge request content and the saved reference are excluded from AI requests.
+Only the project path and merge request number are stored with the task, included in backups and exports, and searchable in the archive. Changing the GitLab site resolves those references on the new site. **Disconnect** deletes the local token and keeps task references.
 
 | Connection settings | Merge request with sample data |
 | --- | --- |
@@ -197,11 +210,13 @@ The **chat icon** in the task header opens a bottom sheet. Ask questions about r
 
 **Summaries and chats are temporary:** they stay in memory, are never saved to the database, and are cleared when the app closes. The UI displays this notice.
 
-Task details and activity are sent to the chosen provider only when you request a summary or send a question. Your provider’s usage charges, availability, and context limits apply. AI responses can contain mistakes.
+When you request a summary or send a question, the app sends task details, activity and linked context to the chosen provider. This includes Jira requirements, GitLab merge request details, Figma page names or visible frame text and up to ten recent comments per link. Long sources may be shortened. Preview images, integration credentials and code diffs are excluded.
+
+The model is asked to cite conflicting evidence across sources and suggest what needs clarification. The app separately shows merge conflicts reported by GitLab and identifies inaccessible sources or comments. A partial comparison can miss discrepancies. Your provider’s usage charges, availability, and context limits apply. AI responses can contain mistakes.
 
 ## Settings and shortcuts
 
-Settings has seven categories. General includes the theme, animations, launch at login and update checks. The other categories are Calendar, Jira, GitLab, AI connections, Backups and Shortcuts. The app checks for updates at startup and can open the release page when a newer version is available.
+Settings has eight categories. General includes the theme, animations, launch at login and update checks. The other categories are Calendar, Jira, GitLab, Figma, AI connections, Backups and Shortcuts. The app checks for updates at startup and can open the release page when a newer version is available.
 
 | Shortcut | Action |
 | --- | --- |
@@ -264,11 +279,11 @@ Task data is stored in a local SQLite database inside Electron’s application-d
 | Note, templates, note fields | Local browser storage; separate from task backups |
 | Appearance, motion, ICS URL | Local browser storage |
 | AI connection settings and default preferences | Local application-data settings file |
-| Jira and GitLab connections | OS-encrypted in separate local files, excluded from backups |
+| Jira, GitLab and Figma connections | OS-encrypted in separate local files, excluded from backups |
 | AI API keys | OS-encrypted values in the AI settings file; excluded from backups |
 | AI summaries and task chat | Memory only; cleared when the app closes |
 
-Jira and GitLab requests, ICS feeds, remote Markdown images, external links, update checks, and explicit AI actions use the network. A task backup does not move your AI keys or notes to another device.
+Jira, GitLab and Figma requests, ICS feeds, remote Markdown images, external links, update checks, and explicit AI actions use the network. A task backup does not move your AI keys or notes to another device.
 
 Removing the app may leave its application-data directory behind. Export task backups and notes before reinstalling or moving computers.
 
@@ -295,6 +310,7 @@ npm run dist:linux
 node tests/ai.cjs
 node tests/jira.cjs
 node tests/gitlab.cjs
+node tests/figma.cjs
 node_modules/.bin/electron tests/jira-ui.cjs
 node tests/release-notes.cjs
 node_modules/.bin/electron tests/ai-ui.cjs
@@ -307,7 +323,7 @@ node_modules/.bin/electron tests/backup.cjs
 node_modules/.bin/electron tests/archive.cjs
 ```
 
-The Jira and GitLab checks use mock APIs. The backup test uses a temporary database and verifies a restore. AI tests use mock providers and do not spend API credits. They cover credential encryption, persistence, model pagination, default/temporary models, summary language, response copying, RTL/LTR, cancellation, and task isolation. Live provider connectivity requires your own configuration.
+The Jira, GitLab and Figma checks use mock APIs. The backup test uses a temporary database and verifies a restore. AI tests use mock providers and do not spend API credits. They cover credential encryption, persistence, model pagination, default/temporary models, summary language, response copying, RTL/LTR, cancellation, and task isolation. Live provider connectivity requires your own configuration.
 
 ### Refresh documentation screenshots
 

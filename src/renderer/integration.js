@@ -1,7 +1,7 @@
 const integrationUI = (() => {
   const el = id => document.getElementById(id);
   function errorMessage(error) {
-    return error.message.replace(/^Error invoking remote method '(?:jira|gitlab):\w+': Error: /, '');
+    return error.message.replace(/^Error invoking remote method '(?:jira|gitlab|figma):\w+': Error: /, '');
   }
 
   function add(parent, tag, text) {
@@ -33,7 +33,7 @@ const integrationUI = (() => {
   return { el, add, action, errorMessage, timestamp, properties };
 })();
 
-function createTaskIntegration({ id, name, placeholder, linkLabel, load, reference, show }) {
+function createTaskIntegration({ id, name, placeholder, linkLabel, load, reference, show, label = value => value }) {
   const { el, errorMessage } = integrationUI;
   const control = suffix => el(id + suffix);
   const panel = el('task' + id[0].toUpperCase() + id.slice(1));
@@ -42,6 +42,11 @@ function createTaskIntegration({ id, name, placeholder, linkLabel, load, referen
   const result = control('Result');
   const link = control('Link');
   const unlink = control('Unlink');
+  const choices = document.createElement('div');
+  choices.className = 'linked-items';
+  panel.querySelector('summary').after(choices);
+  let keys = [];
+  const titles = new Map();
   let key = null;
   let revision = 0;
 
@@ -55,9 +60,9 @@ function createTaskIntegration({ id, name, placeholder, linkLabel, load, referen
     status.textContent = action === 'connect' ? 'Checking token…' : '';
     try {
       const state = action === 'connect'
-        ? await window.api[id].connect({ site: control('Api').value.trim(), token: token.value })
+        ? await window.api[id].connect({ site: control('Api')?.value.trim(), token: token.value })
         : await window.api[id][action]();
-      control('Api').value = state.site || '';
+      if (control('Api')) control('Api').value = state.site || '';
       control('Disconnect').classList.toggle('hidden', !state.connected);
       token.placeholder = state.connected ? 'Enter a replacement token' : 'Paste your ' + name + ' token';
       status.textContent = state.connected ? 'Token saved on this device.' : 'No token saved.';
@@ -76,21 +81,49 @@ function createTaskIntegration({ id, name, placeholder, linkLabel, load, referen
   });
   control('Disconnect').addEventListener('click', () => settings('disconnect'));
 
+  const display = value => titles.get(value) || label(value);
+
   function updateControls() {
-    control('Badge').textContent = key || placeholder;
-    unlink.classList.toggle('hidden', !key);
+    control('Badge').textContent = keys.length ? display(keys[0]) + (keys.length > 1 ? ' +' + (keys.length - 1) : '') : placeholder;
+    choices.replaceChildren();
+    if (keys.length) {
+      for (const value of keys) {
+        const button = integrationUI.action(choices, display(value), () => select(value));
+        button.title = value;
+        button.setAttribute('aria-pressed', String(value === key));
+      }
+      integrationUI.action(choices, '+ Add', () => select(null));
+    }
+    el('linkedAiNotice').classList.toggle('hidden', !document.querySelector('.linked-items [aria-pressed]'));
+    unlink.classList.toggle('hidden', !key || input.value.trim() !== key);
     link.textContent = key && input.value.trim() === key ? 'Refresh' : linkLabel;
   }
 
-  function reset(value = null) {
+  function reset(values = []) {
+    titles.clear();
+    keys = [...new Set(values.filter(Boolean))];
+    panel.open = false;
+    select(keys[0]);
+  }
+
+  function select(value) {
     revision++;
     key = value || null;
-    panel.open = false;
     input.value = key || '';
     link.disabled = false;
     feedback.textContent = '';
     result.replaceChildren();
     updateControls();
+    if (panel.open) {
+      if (key) changeLink();
+      else input.focus();
+    }
+  }
+
+  async function linksChanged() {
+    updateControls();
+    invalidateLinkedSummary();
+    if (editingTaskId) await saveLiveTask();
   }
 
   async function changeLink(remove = false) {
@@ -99,18 +132,26 @@ function createTaskIntegration({ id, name, placeholder, linkLabel, load, referen
     feedback.textContent = remove ? '' : 'Loading ' + name + '…';
     result.replaceChildren();
     try {
-      const item = remove ? null : await load(input.value);
+      if (remove) {
+        keys = keys.filter(value => value !== key);
+        key = null;
+        input.value = '';
+        await linksChanged();
+        if (request === revision) select(keys[0]);
+        return;
+      }
+      const item = await load(input.value);
       if (request !== revision) return;
-      const next = item ? reference(item) : null;
-      input.value = next || '';
-      if (next !== key) {
-        key = next;
-        updateControls();
-        if (editingTaskId) await saveLiveTask();
+      key = reference(item);
+      if (item.file) titles.set(key, [item.file, item.frame].filter(Boolean).join(' / '));
+      input.value = key;
+      if (!keys.includes(key)) {
+        keys.push(key);
+        await linksChanged();
         if (request !== revision) return;
       }
       feedback.textContent = '';
-      if (item) show(item, result);
+      show(item, result);
     } catch (error) {
       if (request === revision) feedback.textContent = errorMessage(error);
     } finally {
@@ -122,7 +163,7 @@ function createTaskIntegration({ id, name, placeholder, linkLabel, load, referen
   }
 
   panel.addEventListener('toggle', () => {
-    if (panel.open && key && input.value === key && !result.hasChildNodes()) changeLink();
+    if (panel.open && !link.disabled && key && input.value === key && !result.hasChildNodes()) changeLink();
   });
   input.addEventListener('input', () => {
     revision++;
@@ -139,5 +180,5 @@ function createTaskIntegration({ id, name, placeholder, linkLabel, load, referen
   });
   link.addEventListener('click', () => changeLink());
   unlink.addEventListener('click', () => changeLink(true));
-  return { get key() { return key; }, reset, settings };
+  return { get key() { return keys[0] || null; }, get keys() { return [...keys]; }, reset, settings };
 }

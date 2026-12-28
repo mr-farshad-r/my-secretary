@@ -47,7 +47,10 @@ async function snapshotDatabase(source, folder, version) {
       comments: snapshot.prepare('SELECT * FROM task_comments ORDER BY rowid').all(),
       drafts: snapshot.prepare('SELECT * FROM task_drafts').all(),
     };
-    for (const task of data.tasks) task.custom_fields = JSON.parse(task.custom_fields || '{}');
+    for (const task of data.tasks) {
+      task.custom_fields = JSON.parse(task.custom_fields || '{}');
+      if ('extra_links' in task) task.extra_links = JSON.parse(task.extra_links || '{}');
+    }
     for (const draft of data.drafts) draft.data = JSON.parse(draft.data || '{}');
     await fs.writeFile(path.join(folder, 'tasks.json'), JSON.stringify(taskBackup(data, version)), { mode: 0o600 });
   } finally { snapshot.close(); }

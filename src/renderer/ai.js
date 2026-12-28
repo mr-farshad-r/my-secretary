@@ -112,13 +112,92 @@ function selectDescriptionTab(summary) {
   aiElement('descriptionOriginal').classList.toggle('hidden', summary);
   aiElement('descriptionSummary').classList.toggle('hidden', !summary);
 }
-async function taskAiContext() {
+
+function invalidateLinkedSummary() {
+  const session = taskAiSessions.get(activeTaskAiKey);
+  if (!session) return;
+  cancelAiSummary(session);
+  session.summary = null;
+  aiElement('aiSummaryContent').replaceChildren();
+  aiElement('aiSummaryModel').textContent = '';
+  aiElement('regenerateSummary').disabled = false;
+  aiStatus('aiSummaryStatus', 'Links changed. Regenerate to compare the current sources.');
+}
+
+async function linkedSource(service, ref) {
+  const api = window.api[service];
+  const source = { service, ref };
+  try {
+    if (service === 'figma') {
+      const { file, frame, text, truncated, scope, size, updated, comments, commentsUnavailable } = await api.design(ref, false);
+      Object.assign(source, { file, frame, text, truncated, scope, size, updated, comments, commentsUnavailable });
+    } else {
+      const jira = service === 'jira';
+      const { rendered, url, comments, ...fields } = jira ? await api.issue(ref) : await api.mergeRequest(ref);
+      Object.assign(source, fields);
+      try {
+        const page = await (jira ? api.comments(ref, 0) : api.notes(ref, 1));
+        source.comments = page.comments.map(({ author, body, created }) => ({ author, body, created }));
+        source.moreComments = Boolean(page.more || page.total > source.comments.length);
+      } catch {
+        source.commentsUnavailable = true;
+      }
+    }
+    if (source.comments?.length > 10) {
+      source.comments = source.comments.slice(0, 10);
+      source.moreComments = true;
+    }
+  } catch {
+    source.unavailable = true;
+  }
+  return source;
+}
+
+async function linkedContext(links, active) {
+  const refs = Object.entries(links).flatMap(([service, values]) => values.map(ref => [service, ref]));
+  const sources = [];
+  if (!refs.length) return sources;
+  const limit = Math.min(14000, Math.floor(100000 / refs.length));
+  // Limit parallel API requests and reserve space for each linked source.
+  for (let i = 0; i < refs.length && active(); i += 3) {
+    const batch = await Promise.all(refs.slice(i, i + 3).map(([service, ref]) => linkedSource(service, ref)));
+    for (const source of batch) {
+      if (JSON.stringify(source).length > limit) {
+        const { service, ref, conflicts, mergeStatus, commentsUnavailable, comments, ...details } = source;
+        const commentBudget = comments?.length ? Math.floor(limit / 4) : 0;
+        sources.push({
+          service, ref, conflicts, mergeStatus, commentsUnavailable, truncated: true,
+          excerpt: JSON.stringify(details).slice(0, limit - commentBudget),
+          recentDiscussion: commentBudget ? JSON.stringify(comments).slice(0, commentBudget) : undefined,
+        });
+      } else sources.push(source);
+    }
+  }
+  return sources;
+}
+
+function sourceWarnings(task) {
+  return (task.sources || []).flatMap(source => {
+    const warnings = [];
+    if (source.truncated) warnings.push('Shortened context for ' + source.ref);
+    if (source.unavailable) warnings.push('Could not check ' + source.ref);
+    if (source.commentsUnavailable) warnings.push('Comments unavailable for ' + source.ref);
+    if (source.conflicts || source.mergeStatus === 'conflict') warnings.push('GitLab reports merge conflicts in ' + source.ref);
+    return warnings;
+  }).join(' · ');
+}
+
+async function taskAiContext(active = () => true) {
   const taskId = editingTaskId;
   const task = { ...editingBaseTask, ...collectFormData() };
+  const links = taskLinks(task);
+  delete task.extra_links;
   delete task.jira_key;
   delete task.gitlab_mr;
   task.category = categories.find(item => item.id === task.category_id)?.name || 'No category';
   task.activity = taskId ? await window.api.comments.getAll(taskId) : [];
+  const sources = await linkedContext(links, active);
+  if (sources.length) task.sources = sources;
   return task;
 }
 async function generateTaskSummary(force = false) {
@@ -131,7 +210,7 @@ async function generateTaskSummary(force = false) {
   aiElement('regenerateSummary').disabled = true;
   aiStatus('aiSummaryStatus', 'Preparing summary…');
   try {
-    const task = await taskAiContext();
+    const task = await taskAiContext(() => session.summaryRequest === requestId);
     if (session.summaryRequest !== requestId || key !== activeTaskAiKey) return;
     const fingerprint = JSON.stringify(task);
     aiSettings = await window.api.ai.getSettings();
@@ -142,7 +221,7 @@ async function generateTaskSummary(force = false) {
       aiElement('aiSummaryContent').dir = cached.language === 'fa' ? 'rtl' : 'ltr';
       aiElement('aiSummaryContent').lang = cached.language;
       aiElement('aiSummaryModel').textContent = cached.label;
-      aiStatus('aiSummaryStatus', '');
+      aiStatus('aiSummaryStatus', sourceWarnings(task));
       return;
     }
     if (!aiSettings.defaultModel) throw new Error('Add an AI connection and choose a default model in Settings first.');
@@ -154,12 +233,14 @@ async function generateTaskSummary(force = false) {
     aiElement('aiSummaryContent').dir = session.summary.language === 'fa' ? 'rtl' : 'ltr';
     aiElement('aiSummaryContent').lang = session.summary.language;
     aiElement('aiSummaryModel').textContent = session.summary.label;
-    aiStatus('aiSummaryStatus', '');
+    aiStatus('aiSummaryStatus', sourceWarnings(task));
   } catch (error) {
     if (session.summaryRequest === requestId && key === activeTaskAiKey) aiStatus('aiSummaryStatus', error.message, true);
   } finally {
-    if (session.summaryRequest === requestId) session.summaryRequest = null;
-    if (key === activeTaskAiKey) aiElement('regenerateSummary').disabled = false;
+    if (session.summaryRequest === requestId) {
+      session.summaryRequest = null;
+      if (key === activeTaskAiKey) aiElement('regenerateSummary').disabled = false;
+    }
   }
 }
 function renderTaskChat() {
@@ -170,7 +251,7 @@ function renderTaskChat() {
   if (!messages.length) {
     const hint = document.createElement('p');
     hint.className = 'ai-hint';
-    hint.textContent = 'Ask about requirements, blockers, decisions, or next steps. Answers use the current task and its activity. Chat history stays in this app session.';
+    hint.textContent = 'Ask about requirements, blockers, decisions, or next steps. Answers use task activity, linked Jira and GitLab details, Figma text and recent comments. Chat history stays in this app session.';
     list.append(hint);
   }
   for (const message of messages) {
@@ -190,7 +271,14 @@ function renderTaskChat() {
         if (block.closest('ul, ol') === list) block.dir = list.dir;
       }
     }
-    row.append(author, content);
+    row.append(author);
+    if (message.warning) {
+      const notice = document.createElement('p');
+      notice.className = 'ai-hint';
+      notice.textContent = message.warning;
+      row.append(notice);
+    }
+    row.append(content);
     if (message.role === 'assistant') {
       const copy = document.createElement('button');
       copy.type = 'button';
@@ -270,11 +358,11 @@ async function sendTaskChat(event) {
   renderTaskChat();
   aiStatus('taskChatStatus', '');
   try {
-    const task = await taskAiContext();
+    const task = await taskAiContext(() => session.pending?.requestId === requestId);
     if (session.pending?.requestId !== requestId) return;
     const result = await window.api.ai.ask({ requestId, mode: 'chat', selection: session.selection, answerLength: session.answerLength || 'medium', task, messages: [...session.messages.map(({ role, content }) => ({ role, content })), { role: 'user', content: question }] });
     if (session.pending?.requestId !== requestId) return;
-    session.messages.push({ role: 'user', content: question }, { role: 'assistant', content: result.text, model: `${result.provider} · ${result.model}` });
+    session.messages.push({ role: 'user', content: question }, { role: 'assistant', content: result.text, warning: sourceWarnings(task), model: `${result.provider} · ${result.model}` });
     session.pending = null;
     if (key === activeTaskAiKey) { renderTaskChat(); aiStatus('taskChatStatus', ''); }
   } catch (error) {

@@ -51,6 +51,12 @@ const { createAiService, providerUrl, secureStorageAvailable } = require('../src
     response = { choices: [{ message: { content: 'Task answer' } }] };
     const input = { mode: 'chat', task: { title: 'Test task', description: 'Requirements' }, messages: [{ role: 'user', content: 'What next?' }] };
     assert.equal((await ai.ask(input)).text, 'Task answer');
+    for (const mode of ['summary', 'chat']) {
+      await ai.ask({ ...input, mode, task: { sources: [{ ref: 'team/app!1', conflicts: true }] } });
+      const { messages } = JSON.parse(calls.at(-1).options.body);
+      assert.match(messages[0].content, /flag conflicting requirements/);
+      assert.match(messages[1].content, /team\/app!1/);
+    }
     await ai.setSummaryLanguage('fa');
     assert.equal((await createAiService({ file, safeStorage: storage, fetch }).getSettings()).summaryLanguage, 'fa');
     const summary = await ai.ask({ mode: 'summary', task: { title: 'English title' } });

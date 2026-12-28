@@ -15,8 +15,10 @@ function taskExportMarkdown(task) {
     ['Deadline (Shamsi)', task.shamsi_date], ['Deadline (Gregorian)', task.miladi_date], ['Time', task.deadline_time],
     ['Created', task.created_at], ['Updated', task.updated_at],
   ];
-  if (task.gitlab_mr) fields.push(['GitLab', task.gitlab_mr]);
-  if (task.jira_key) fields.push(['Jira', task.jira_key]);
+  const links = taskLinks(task);
+  for (const ref of links.gitlab) fields.push(['GitLab', ref]);
+  for (const key of links.jira) fields.push(['Jira', key]);
+  for (const url of links.figma) fields.push(['Figma', url]);
   let markdown = `# ${text(task.title || 'Untitled task')}\n\n`;
   markdown += fields.map(([label, value]) => `- **${label}:** ${text(value)}`).join('\n');
   markdown += `\n\n## Description\n\n${task.description || 'No description'}\n\n## Custom fields\n\n`;

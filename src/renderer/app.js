@@ -125,12 +125,22 @@ async function loadCommentCounts() {
   commentCounts = Object.fromEntries(counts.map(item => [item.task_id, item.count]));
 }
 
+function taskLinks(task) {
+  const extra = task?.extra_links;
+  return {
+    jira: [task?.jira_key, ...(extra?.jira || [])].filter(Boolean),
+    gitlab: [task?.gitlab_mr, ...(extra?.gitlab || [])].filter(Boolean),
+    figma: extra?.figma || [],
+  };
+}
+
 async function saveTask(data) {
   if (data.id) {
     return window.api.tasks.update(data.id, {
       title: data.title,
       jira_key: data.jira_key,
       gitlab_mr: data.gitlab_mr,
+      extra_links: data.extra_links,
       description: data.description,
       status: data.status,
       status_detail: data.status_detail,
@@ -147,6 +157,7 @@ async function saveTask(data) {
     title: data.title,
     jira_key: data.jira_key,
     gitlab_mr: data.gitlab_mr,
+    extra_links: data.extra_links,
     description: data.description,
     status: data.status || 'pending',
     status_detail: data.status_detail,
@@ -330,8 +341,11 @@ function createTaskCard(task) {
   const commentCount = commentCounts[task.id] || 0;
 
   const footerChips = [];
-  if (task.jira_key) footerChips.push(`<span class="jira-card-badge">Jira · ${escapeHtml(task.jira_key)}</span>`);
-  if (task.gitlab_mr) footerChips.push(`<span class="gitlab-card-badge">GitLab · ${escapeHtml(task.gitlab_mr.split('/').pop())}</span>`);
+  const links = taskLinks(task);
+  const count = items => items.length > 1 ? ' +' + (items.length - 1) : '';
+  if (links.jira.length) footerChips.push(`<span class="jira-card-badge">Jira · ${escapeHtml(links.jira[0])}${count(links.jira)}</span>`);
+  if (links.gitlab.length) footerChips.push(`<span class="gitlab-card-badge">GitLab · ${escapeHtml(links.gitlab[0].split('/').pop())}${count(links.gitlab)}</span>`);
+  if (links.figma.length) footerChips.push(`<span class="figma-card-badge">Figma · ${links.figma.length}</span>`);
   if (commentCount) {
     const commentLabel = `${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`;
     footerChips.push(`<span class="comment-count-badge" title="${commentLabel}" aria-label="${commentLabel}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Z"/></svg>${commentCount}</span>`);
@@ -499,7 +513,7 @@ function setupEventListeners() {
   document.getElementById('addCommentBtn').addEventListener('click', addComment);
   document.getElementById('taskDescription').addEventListener('input', scheduleDraftSave);
   document.getElementById('taskForm').addEventListener('change', event => {
-    if (!['taskDescription', 'commentBody', 'jiraInput', 'gitlabInput'].includes(event.target.id)) saveLiveTask().catch(error => setDraftStatus(`Could not save: ${error.message}`));
+    if (!['taskDescription', 'commentBody', 'jiraInput', 'gitlabInput', 'figmaInput'].includes(event.target.id)) saveLiveTask().catch(error => setDraftStatus(`Could not save: ${error.message}`));
   });
   document.addEventListener('keydown', handleKeyboardShortcut);
 
@@ -569,8 +583,10 @@ async function openModal(task = null, presetColumn = 'todo') {
   newTaskColumn = presetColumn;
   editingBaseTask = task ? structuredClone(task) : null;
   resetTaskAi();
-  taskJiraPanel.reset(task?.jira_key);
-  taskGitlabPanel.reset(task?.gitlab_mr);
+  const links = taskLinks(task);
+  taskJiraPanel.reset(links.jira);
+  taskGitlabPanel.reset(links.gitlab);
+  taskFigmaPanel.reset(links.figma);
   draftDirty = false;
   clearTimeout(draftTimer);
   document.getElementById('modalTitle').textContent = task ? 'Edit Task' : 'New Task';
@@ -644,6 +660,7 @@ async function closeModal() {
   closeTaskAi();
   taskJiraPanel.reset();
   taskGitlabPanel.reset();
+  taskFigmaPanel.reset();
   document.getElementById('modalOverlay').classList.add('hidden');
   editingTaskId = null;
   editingBaseTask = null;
@@ -681,6 +698,7 @@ function collectFormData() {
     title: document.getElementById('taskTitle').value.trim(),
     jira_key: taskJiraPanel.key,
     gitlab_mr: taskGitlabPanel.key,
+    extra_links: { jira: taskJiraPanel.keys.slice(1), gitlab: taskGitlabPanel.keys.slice(1), figma: taskFigmaPanel.keys },
     description: document.getElementById('taskDescription').value,
     shamsi_date: shamsi || null,
     miladi_date: miladi,
@@ -831,6 +849,7 @@ function selectSettings(id) {
   document.querySelector('.settings-content').scrollTop = 0;
   document.getElementById('settingsStatus').textContent = '';
   if (id === 'settingsJira') taskJiraPanel.settings();
+  if (id === 'settingsFigma') taskFigmaPanel.settings();
   if (id === 'settingsGitlab') taskGitlabPanel.settings();
 }
 
@@ -911,6 +930,7 @@ async function importAllData() {
 
 function closeSettings() {
   document.getElementById('jiraToken').value = '';
+  document.getElementById('figmaToken').value = '';
   document.getElementById('gitlabToken').value = '';
   document.getElementById('aiApiKey').value = '';
   document.getElementById('settingsOverlay').classList.add('hidden');
@@ -1065,7 +1085,7 @@ function renderArchive() {
   };
   const matches = archived.filter(task => {
     const category = categories.find(item => item.id === task.category_id)?.name || '';
-    return [task.title, task.jira_key, task.gitlab_mr, task.description, task.status, task.priority, category, task.shamsi_date, task.miladi_date, ...Object.entries(task.custom_fields || {}).flat()].join(' ').toLocaleLowerCase().includes(query);
+    return [task.title, ...Object.values(taskLinks(task)).flat(), task.description, task.status, task.priority, category, task.shamsi_date, task.miladi_date, ...Object.entries(task.custom_fields || {}).flat()].join(' ').toLocaleLowerCase().includes(query);
   }).sort((a, b) => activityTime(b) - activityTime(a));
   document.getElementById('archiveSearchStatus').textContent = query ? `${matches.length} of ${archived.length} archived tasks` : '';
   document.getElementById('archiveCount').textContent = archived.length;
@@ -1240,7 +1260,7 @@ function escapeHtml(str) {
 }
 
 function handleKeyboardShortcut(event) {
-  if (document.getElementById('gitlabDialog').open || document.getElementById('jiraDialog').open || document.getElementById('noteTemplateDialog').open || document.getElementById('taskChatDialog').open) return;
+  if (document.getElementById('figmaDialog').open || document.getElementById('gitlabDialog').open || document.getElementById('jiraDialog').open || document.getElementById('noteTemplateDialog').open || document.getElementById('taskChatDialog').open) return;
   const modifier = event.metaKey || event.ctrlKey;
   if (modifier && event.key.toLowerCase() === 'n') {
     event.preventDefault();

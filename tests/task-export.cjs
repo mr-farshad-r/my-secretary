@@ -12,8 +12,9 @@ app.whenReady().then(async () => {
       editingBaseTask = { id: 'task-1', created_at: '2026-12-01', updated_at: '2026-12-02' };
       document.getElementById('taskTitle').value = 'Export <test>';
       document.getElementById('taskDescription').value = '# Sprint\\n\\n| Key | Summary |\\n|---|---|\\n| MP-1 | Example |\\n\\nسلام دنیا\\n\\n\`\`\`mermaid\\ngraph TD\\nA-->B\\n\`\`\`';
-      taskJiraPanel.reset('PAY-12');
-      taskGitlabPanel.reset('team/app!271');
+      taskJiraPanel.reset(['PAY-12', 'PAY-13']);
+      taskGitlabPanel.reset(['team/app!271', 'team/app!272']);
+      taskFigmaPanel.reset(['https://www.figma.com/design/abc?node-id=1-2']);
       addCustomField('Owner', 'Test owner');
       const activity = [{ kind: 'comment', body: 'Private comment', created_at: '2026-12-01' }];
       const without = taskExportSnapshot(false, activity);
@@ -22,6 +23,7 @@ app.whenReady().then(async () => {
       assert(withComments.comments.length === 1 && withComments.custom_fields.Owner === 'Test owner', 'Full snapshot');
       assert(JSON.parse(JSON.stringify(withComments)).created_at === '2026-12-01', 'JSON metadata');
       const markdown = taskExportMarkdown(withComments);
+      assert(['team/app!272', 'PAY-13', 'figma.com/design/abc'].every(value => markdown.includes(value)), 'All linked references');
       assert(markdown.includes('team/app!271') && withComments.gitlab_mr === 'team/app!271', 'GitLab reference in task exports');
       assert(markdown.includes('PAY-12') && withComments.jira_key === 'PAY-12', 'Jira key in task exports');
       assert(markdown.includes('Private comment') && markdown.includes('Test owner'), 'Markdown includes fields and comments');

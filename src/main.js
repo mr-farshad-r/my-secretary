@@ -1,3 +1,4 @@
+const { createFigmaService } = require('./figma');
 const { createGitlabService } = require('./gitlab');
 const { app, BrowserWindow, dialog, ipcMain, shell, net, Notification, safeStorage } = require('electron');
 const fs = require('fs/promises');
@@ -121,6 +122,15 @@ app.whenReady().then(async () => {
   ipcMain.handle('gitlab:disconnect', () => gitlab.disconnect());
   ipcMain.handle('gitlab:mergeRequest', (_event, input) => gitlab.mergeRequest(input));
   ipcMain.handle('gitlab:notes', (_event, ref, page) => gitlab.notes(ref, page));
+
+  const figma = createFigmaService({
+    file: path.join(app.getPath('userData'), 'figma-token.bin'), safeStorage,
+    fetch: (...args) => net.fetch(...args),
+  });
+  ipcMain.handle('figma:settings', () => figma.settings());
+  ipcMain.handle('figma:connect', (_event, input) => figma.connect(input));
+  ipcMain.handle('figma:disconnect', () => figma.disconnect());
+  ipcMain.handle('figma:design', (_event, input, preview) => figma.design(input, preview));
 
   const aiRequests = new Map();
   ipcMain.handle('ai:getSettings', () => ai.getSettings());

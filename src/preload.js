@@ -6,6 +6,12 @@ contextBridge.exposeInMainWorld('api', {
     openRelease: (releaseUrl) => ipcRenderer.invoke('app:openRelease', releaseUrl),
     openExternal: (externalUrl) => ipcRenderer.invoke('app:openExternal', externalUrl),
   },
+  figma: {
+    settings: () => ipcRenderer.invoke('figma:settings'),
+    connect: input => ipcRenderer.invoke('figma:connect', input),
+    disconnect: () => ipcRenderer.invoke('figma:disconnect'),
+    design: (input, preview = true) => ipcRenderer.invoke('figma:design', input, preview),
+  },
   gitlab: {
     settings: () => ipcRenderer.invoke('gitlab:settings'),
     connect: input => ipcRenderer.invoke('gitlab:connect', input),

@@ -42,18 +42,25 @@ app.whenReady().then(async () => {
       'app:openRelease': url => { openedUpdate = url.endsWith('/releases/latest'); },
       'settings:openBackups': () => { openedBackups = true; },
       'settings:get': () => ({}), 'ai:getSettings': () => ({ providers: [], secureStorage: true }),
+      'figma:settings': () => ({ connected: false }),
+      'figma:connect': ({ token }) => ({ connected: token === 'demo-design' }),
+      'figma:design': url => ({
+        file: 'Checkout', frame: 'Payment form', url, text: ['Confirm order'],
+        preview: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+        comments: [{ id: '1', author: 'Sara', body: 'Make the button green' }],
+      }),
       'gitlab:settings': () => ({ connected: gitlabConnected }),
       'gitlab:connect': ({ site, token }) => ({ site, connected: gitlabConnected = site === 'https://git.example.org' && token === 'demo-key' }),
       'gitlab:disconnect': () => ({ connected: gitlabConnected = false }),
       'gitlab:mergeRequest': input => {
-        if (!input.includes('271')) throw new Error('Merge request unavailable');
+        if (!/27[12]/.test(input)) throw new Error('Merge request unavailable');
         mrLoads++;
         return {
-          ref: 'team/app!271', url: 'https://git.example.org/team/app/-/merge_requests/271',
+          ref: input.includes('272') ? 'team/app!272' : 'team/app!271', url: 'https://git.example.org/team/app/-/merge_requests/271',
           title: 'Add a payment review step', source: 'feat/payment-review', target: 'main', state: 'opened',
           labels: ['Frontend', 'Checkout', 'Ready for review'], files: '12', comments: 1,
           description: '**Review the order** before confirming payment.\n\n- Show the final price and card.\n- Keep the selected card when navigating back.\n![Payment review preview](https://example.org/preview)',
-          pipeline: 'success', author: 'Nina', assignees: ['Nina'], reviewers: ['Sara', 'Ali'], conflicts: false,
+          pipeline: 'success', author: 'Nina', assignees: ['Nina'], reviewers: ['Sara', 'Ali'], conflicts: input.includes('272'),
           mergeStatus: 'mergeable', updated: '2026-12-27T09:00:00Z', created: '2026-12-26T14:00:00Z',
         };
       },
@@ -132,6 +139,10 @@ app.whenReady().then(async () => {
     await run('gitlabApi.value="https://git.example.org"; gitlabToken.value="demo-key"; gitlabConnect.click()');
     await waitFor('gitlabStatus.textContent.includes("Token saved") && !gitlabToken.value');
     assert(gitlabConnected && connected);
+    await run("selectSettings('settingsFigma')");
+    await waitFor('figmaStatus.textContent.includes("No token")');
+    await run('figmaToken.value="demo-design"; figmaConnect.click()');
+    await waitFor('figmaStatus.textContent.includes("Token saved") && !figmaToken.value');
     await run('closeSettings(); openModal(tasks[0])');
     await run('taskJira.open=true; jiraInput.value="PAY-12"; jiraLink.click()');
     await waitFor('jiraResult.textContent.includes("بررسی")');
@@ -193,7 +204,7 @@ app.whenReady().then(async () => {
     assert.equal(await run('taskAiContext().then(task => "gitlab_mr" in task)'), false);
     await run('gitlabLink.click()');
     await waitFor('gitlabResult.textContent.includes("Ready for review")');
-    assert.equal(mrLoads, 2);
+    assert.equal(mrLoads, 3);
     await run('gitlabResult.querySelector("button").click()');
     await waitFor('gitlabDialog.open && gitlabDetails.querySelector("article strong") && gitlabDetails.textContent.includes("Checked the checkout")');
     if (process.argv[2]) win.setSize(900, 830);
@@ -201,6 +212,36 @@ app.whenReady().then(async () => {
     await run('gitlabClose.click(); gitlabInput.value="bad"; gitlabLink.click()');
     await waitFor('gitlabFeedback.textContent.includes("unavailable")');
     assert.equal(db.getTask(task.id).gitlab_mr, 'team/app!271');
+    await run('gitlabInput.value="team/app!272"; gitlabLink.click()');
+    await waitFor('gitlabResult.textContent.includes("Ready for review")');
+    await run('taskJira.open=true; jiraInput.value="PAY-13"; jiraLink.click()');
+    await waitFor('jiraResult.textContent.includes("Review payment method")');
+    const designs = ['https://www.figma.com/design/abc?node-id=1-2', 'https://www.figma.com/design/abc?node-id=3-4'];
+    for (const url of designs) {
+      await run(`taskFigma.open=true; figmaInput.value="${url}"; figmaLink.click()`);
+      await waitFor('figmaResult.querySelector("img")?.naturalWidth === 1');
+    }
+    await run('figmaResult.querySelector("button").click()');
+    assert(await run('figmaDialog.open && figmaDetails.textContent.includes("Make the button green")'));
+    await run('figmaClose.click()');
+    const context = await run('taskAiContext()');
+    assert.equal(context.sources.length, 6);
+    assert.deepEqual(context.sources.filter(s => s.service === 'figma').map(s => s.ref), designs);
+    for (const value of ['Confirm order', 'Make the button green', 'Checked the **checkout**', 'Show the selected card']) {
+      assert(JSON.stringify(context).includes(value));
+    }
+    assert(!JSON.stringify(context).includes('data:image'));
+    assert((await run('taskAiContext().then(sourceWarnings)')).includes('team/app!272'));
+    db.importAllData(db.exportAllData());
+    assert.deepEqual(db.getTask(task.id).extra_links, { figma: designs, jira: ['PAY-13'], gitlab: ['team/app!272'] });
+    for (const id of ['jira', 'gitlab', 'figma']) {
+      await run(id + 'Unlink.click()');
+      await waitFor(id + 'Result.childElementCount > 0');
+    }
+    assert.deepEqual(db.getTask(task.id).extra_links.figma, [designs[0]]);
+    await run('figmaUnlink.click()');
+    await waitFor('tasks[0].extra_links.figma.length === 0');
+    assert.deepEqual(db.getTask(task.id).extra_links, { figma: [], jira: [], gitlab: [] });
     await run('closeModal()');
     await run('openModal(tasks[0])');
     await run('taskGitlab.open=true');
@@ -213,7 +254,7 @@ app.whenReady().then(async () => {
     await run('jiraUnlink.click()');
     await waitFor('tasks[0].jira_key === null && !jiraResult.textContent');
     assert.equal(db.getTask(task.id).jira_key, null);
-    console.log('Legacy migration, Jira and GitLab backups, settings, linking, comments, AI isolation and unlinking passed');
+    console.log('Legacy migration, Jira and GitLab backups, settings, linking, comments, multiple links, Figma previews, AI source comparison and unlinking passed');
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
 });
